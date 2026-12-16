@@ -14,18 +14,6 @@ Most introductory tutorials either treat `LogisticRegression().fit(X, y)` as a b
 
 ---
 
-## Core Math at a Glance
-
-1. **Linear Score (Logit) & Sigmoid Mapping**:
-   $$z = \mathbf{w}^\top \mathbf{x} + b, \qquad \hat{p} = \sigma(z) = \frac{1}{1 + e^{-z}} \in (0, 1)$$
-2. **Regularized Binary Cross-Entropy (Log-Loss)**:
-   $$J(\mathbf{w}, b) = -\frac{1}{N}\sum_{i=1}^{N}\Big[y_i \log(\hat{p}_i) + (1 - y_i)\log(1 - \hat{p}_i)\Big] + \frac{\lambda}{2}\|\mathbf{w}\|_2^2$$
-3. **Averaged Gradient Descent Updates**:
-   $$\frac{\partial J}{\partial \mathbf{w}} = \frac{1}{N}\mathbf{X}^\top(\hat{\mathbf{p}} - \mathbf{y}) + \lambda\mathbf{w}, \qquad \frac{\partial J}{\partial b} = \frac{1}{N}\sum_{i=1}^{N}(\hat{p}_i - y_i)$$
-   $$\mathbf{w} \leftarrow \mathbf{w} - \alpha \frac{\partial J}{\partial \mathbf{w}}, \qquad b \leftarrow b - \alpha \frac{\partial J}{\partial b}$$
-
----
-
 ## Visual Walkthrough
 
 ### 1. Why Sigmoid Instead of a Straight Line?
@@ -46,6 +34,20 @@ Most introductory tutorials either treat `LogisticRegression().fit(X, y)` as a b
 ### 6. Holdout Test Diagnostics & `scikit-learn` Verification
 ![Test Set Evaluation Diagnostics](figures/06_evaluation_diagnostics.png)
 ![Learned Weights Comparison](figures/07_feature_weights_and_sklearn_check.png)
+
+---
+
+## Core Math at a Glance
+
+1. **Linear Score (Logit) & Sigmoid Mapping**:
+   $$z = \mathbf{w}^\top \mathbf{x} + b, \qquad \hat{p} = \sigma(z) = \frac{1}{1 + e^{-z}} \in (0, 1)$$
+2. **Binary Cross-Entropy (Log-Loss)**:
+   $$J(\mathbf{w}, b) = -\frac{1}{N}\sum_{i=1}^{N}\Big[y_i \log(\hat{p}_i) + (1 - y_i)\log(1 - \hat{p}_i)\Big]$$
+3. **Averaged Gradient Descent Updates**:
+   $$\frac{\partial J}{\partial \mathbf{w}} = \frac{1}{N}\mathbf{X}^\top(\hat{\mathbf{p}} - \mathbf{y}), \qquad \frac{\partial J}{\partial b} = \frac{1}{N}\sum_{i=1}^{N}(\hat{p}_i - y_i)$$
+   $$\mathbf{w} \leftarrow \mathbf{w} - \alpha \frac{\partial J}{\partial \mathbf{w}}, \qquad b \leftarrow b - \alpha \frac{\partial J}{\partial b}$$
+
+> **Optional L2 Regularization (`l2_reg`):** By default, `LogisticRegressionGD` uses `l2_reg=0.0` (pure Logistic Regression above). When features are strongly correlated—such as `Area` and `ConvexArea` in the UCI Raisin Dataset—adding a small L2 penalty $\frac{\lambda}{2}\|\mathbf{w}\|_2^2$ to $J$ (which adds $\lambda\mathbf{w}$ to $\frac{\partial J}{\partial \mathbf{w}}$) keeps weights stable and matches `scikit-learn`'s default L2 regularization via $C = \frac{1}{N \cdot \lambda}$.
 
 ---
 
