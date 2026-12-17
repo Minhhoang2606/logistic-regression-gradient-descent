@@ -56,7 +56,7 @@ Before writing a single equation, let's inspect the dataset we're trying to clas
 
 The [**UCI Raisin Dataset**](https://archive.ics.uci.edu/dataset/850/raisin) is a real-world agricultural dataset containing **900 raisin grains** harvested in Turkey, photographed with a machine-vision system (Çınar et al., 2020). Each row represents one raisin grain described by **7 morphological features**, and our task is a classic binary classification problem: predict whether each grain is **Kecimen (`0`)** or **Besni (`1`)**.
 
-Here is what the raw dataset looks like at a glance (`900` rows, `0` missing values):
+A quick sanity check with `df.info()` confirms **900 non-null rows** (`0` missing values): **7 numeric features** (`int64`/`float64`) and **1 categorical target column** (`Class`). Here is what those features look like at a glance:
 
 | Feature | What It Measures | Mean | Min → Max |
 | :--- | :--- | :---: | :---: |
