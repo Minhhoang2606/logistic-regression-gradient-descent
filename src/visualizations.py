@@ -11,6 +11,7 @@ import seaborn as sns
 
 from src.metrics import auc_score, confusion_matrix_binary, roc_curve_scratch
 from src.model import LogisticRegressionGD, binary_cross_entropy, sigmoid
+from src.preprocessing import load_raisin_dataset
 
 
 def set_plot_style() -> None:
@@ -45,122 +46,142 @@ def _save_or_close(fig: plt.Figure, save_path: str | Path | None, show: bool) ->
 def plot_why_sigmoid(
     save_path: str | Path | None = "figures/01_why_sigmoid.png",
     show: bool = False,
+    data_path: str | Path = "data/Raisin_Dataset.xlsx",
 ) -> None:
-    """Illustrate why Linear Regression fails for binary classification vs. Sigmoid."""
+    """Illustrate why Linear Regression fails for binary classification using real Raisin data."""
     set_plot_style()
 
-    # Intuitive 1D example: hours studied vs. passing (1) or failing (0) an exam.
-    hours = np.array([1.0, 1.5, 2.0, 2.5, 3.0, 3.8, 4.2, 4.8, 5.3, 6.0, 6.8, 7.5, 15.0])
-    passed = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1], dtype=float)
+    # Use MajorAxisLength across all 900 real raisins (0 = Kecimen, 1 = Besni).
+    X, y, feature_names, class_names = load_raisin_dataset(data_path)
+    x = X[:, 1]
+    y_float = y.astype(float)
 
-    # Fit ordinary least squares line for comparison.
-    slope, intercept = np.polyfit(hours, passed, 1)
-    x_grid = np.linspace(-1.8, 16.0, 300)
-    ols_pred = slope * x_grid + intercept
+    # Fit ordinary least squares line directly on raw MajorAxisLength.
+    slope, intercept = np.polyfit(x, y_float, 1)
+    x_grid = np.linspace(200.0, 1020.0, 400)
+    ols_grid = slope * x_grid + intercept
 
-    # Fit from-scratch logistic regression on standardized hours, then map back.
-    h_mean, h_std = hours.mean(), hours.std()
-    X_std = ((hours - h_mean) / h_std).reshape(-1, 1)
-    clf = LogisticRegressionGD(learning_rate=0.5, epochs=2000, tol=1e-9).fit(X_std, passed)
-    sig_pred = clf.predict_proba(((x_grid - h_mean) / h_std).reshape(-1, 1))
+    # Fit 1D Logistic Regression on standardized MajorAxisLength, then map back to pixels.
+    x_mean, x_std = x.mean(), x.std()
+    X_std = ((x - x_mean) / x_std).reshape(-1, 1)
+    clf = LogisticRegressionGD(learning_rate=0.5, epochs=2000, tol=1e-9).fit(X_std, y_float)
+    sig_grid = clf.predict_proba(((x_grid - x_mean) / x_std).reshape(-1, 1))
 
-    # Compute both 50% probability decision boundaries and OLS misclassifications.
-    boundary_hours = h_mean - (clf.bias_ / clf.weights_[0]) * h_std
-    ols_boundary = (0.5 - intercept) / slope
-    ols_pred_labels = (slope * hours + intercept >= 0.5).astype(int)
-    mis_mask = ols_pred_labels != passed.astype(int)
+    # Compute 50% decision boundaries and exact OLS failure counts on the real dataset.
+    sig_cut = float(x_mean - (clf.bias_ / clf.weights_[0]) * x_std)
+    ols_cut = float((0.5 - intercept) / slope)
+    ols_pts = slope * x + intercept
+    sig_pts = clf.predict_proba(X_std)
+    n_under0 = int(np.sum(ols_pts < 0.0))
+    n_over1 = int(np.sum(ols_pts > 1.0))
+    disagree_mask = (ols_pts < 0.5) & (sig_pts >= 0.5) & (y == 1)
+    n_disagree = int(np.sum(disagree_mask))
 
-    fig, ax = plt.subplots(figsize=(9.5, 5.2))
+    # Add slight seeded vertical jitter so dense overlapping points remain legible.
+    rng = np.random.default_rng(42)
+    y_jitter = y_float + rng.uniform(-0.025, 0.025, size=len(y))
+
+    fig, ax = plt.subplots(figsize=(10.0, 5.4))
     ax.scatter(
-        hours[passed == 0],
-        passed[passed == 0],
+        x[y == 0],
+        y_jitter[y == 0],
         color="#d95f02",
-        s=70,
-        zorder=4,
-        label="Failed (y = 0)",
-        edgecolors="white",
+        s=22,
+        alpha=0.35,
+        zorder=3,
+        label=f"{class_names[0]} (y = 0)",
+        edgecolors="none",
     )
     ax.scatter(
-        hours[passed == 1],
-        passed[passed == 1],
+        x[y == 1],
+        y_jitter[y == 1],
         color="#1b9e77",
-        s=70,
-        zorder=4,
-        label="Passed (y = 1)",
-        edgecolors="white",
+        s=22,
+        alpha=0.35,
+        zorder=3,
+        label=f"{class_names[1]} (y = 1)",
+        edgecolors="none",
     )
     ax.scatter(
-        hours[mis_mask],
-        passed[mis_mask],
-        facecolors="none",
-        edgecolors="#e41a1c",
-        s=190,
-        linewidths=2.2,
+        x[disagree_mask],
+        y_jitter[disagree_mask],
+        color="#e41a1c",
+        s=36,
+        alpha=0.95,
         zorder=5,
-        label="Misclassified by OLS",
+        label=f"Misclassified by OLS, right by Sigmoid (n={n_disagree})",
+        edgecolors="white",
+        linewidths=0.6,
     )
 
-    ax.plot(x_grid, ols_pred, "--", color="#7570b3", lw=2.2, label="Linear Regression (OLS)")
-    ax.plot(x_grid, sig_pred, color="#1f78b4", lw=2.8, label="Logistic Regression (Sigmoid)")
+    ax.plot(x_grid, ols_grid, "--", color="#7570b3", lw=2.3, zorder=4, label="Linear Regression (OLS)")
+    ax.plot(x_grid, sig_grid, color="#1f78b4", lw=2.8, zorder=4, label="Logistic Regression (Sigmoid)")
 
-    ax.axhline(0.5, color="#555555", linestyle=":", lw=1.4, label="Decision Threshold (p = 0.5)")
-    ax.axvline(boundary_hours, color="#1f78b4", linestyle=":", lw=1.4, alpha=0.85)
-    ax.axvline(ols_boundary, color="#7570b3", linestyle=":", lw=1.4, alpha=0.85)
-    ax.axvspan(boundary_hours, ols_boundary, color="#e41a1c", alpha=0.08)
-    ax.axhspan(-0.35, 0.0, color="#fde0dd", alpha=0.35)
-    ax.axhspan(1.0, 1.35, color="#fde0dd", alpha=0.35)
+    ax.axhline(0.5, color="#555555", linestyle=":", lw=1.3, label="Decision Threshold (p = 0.5)")
+    ax.axvline(sig_cut, color="#1f78b4", linestyle=":", lw=1.5, alpha=0.9)
+    ax.axvline(ols_cut, color="#7570b3", linestyle=":", lw=1.5, alpha=0.9)
+    ax.axvspan(sig_cut, ols_cut, color="#e41a1c", alpha=0.14)
+    ax.axhspan(-0.30, 0.0, color="#fde0dd", alpha=0.35)
+    ax.axhspan(1.0, 1.45, color="#fde0dd", alpha=0.35)
 
-    # Point to invalid OLS probability predictions inside the visible axes bounds.
-    x_at_1_16 = (1.16 - intercept) / slope
+    # Annotate invalid OLS probability regions, shifted cutoffs, and misclassified Besni grains.
+    x_over = float((1.18 - intercept) / slope)
     ax.annotate(
-        "Invalid probabilities (p > 1)",
-        xy=(x_at_1_16, 1.16),
-        xytext=(5.8, 1.14),
+        f"{n_over1} raisins predicted p > 1\n(invalid probabilities)",
+        xy=(x_over, 1.18),
+        xytext=(500.0, 1.21),
         arrowprops={"arrowstyle": "->", "color": "#7570b3", "lw": 1.3},
-        fontsize=9,
+        fontsize=8.8,
         color="#4a4480",
         fontweight="bold",
     )
-    ax.text(-1.5, -0.14, "Invalid probabilities (p < 0)", fontsize=8.5, color="#9e2a2b", fontweight="bold")
-
-    # Point to the passing students misclassified by OLS because the outlier shifted its cutoff.
-    if np.any(mis_mask):
-        first_mis_x = float(hours[mis_mask][0])
-        ax.annotate(
-            "Misclassified as Fail\nby OLS (pred < 0.5)",
-            xy=(first_mis_x, 1.0),
-            xytext=(0.15, 0.78),
-            arrowprops={"arrowstyle": "->", "color": "#e41a1c", "lw": 1.4},
-            fontsize=9,
-            color="#b2182b",
-            fontweight="bold",
-        )
-
+    x_under = float((-0.11 - intercept) / slope)
     ax.annotate(
-        f"Sigmoid cutoff (~{boundary_hours:.1f} hrs)",
-        xy=(boundary_hours, 0.5),
-        xytext=(-1.3, 0.56),
+        f"{n_under0} raisins predicted p < 0",
+        xy=(x_under, -0.11),
+        xytext=(315.0, -0.17),
+        arrowprops={"arrowstyle": "->", "color": "#7570b3", "lw": 1.3},
+        fontsize=8.8,
+        color="#4a4480",
+        fontweight="bold",
+    )
+    ax.annotate(
+        f"{n_disagree} Besni grains misclassified\nby OLS (caught by Sigmoid)",
+        xy=(423.0, 1.01),
+        xytext=(215.0, 0.80),
+        arrowprops={"arrowstyle": "->", "color": "#e41a1c", "lw": 1.4},
+        fontsize=8.8,
+        color="#b2182b",
+        fontweight="bold",
+    )
+    ax.annotate(
+        f"Sigmoid cutoff: {sig_cut:.1f} px",
+        xy=(sig_cut, 0.5),
+        xytext=(215.0, 0.58),
         arrowprops={"arrowstyle": "->", "color": "#1f78b4", "lw": 1.2},
         fontsize=8.5,
         color="#1f78b4",
         fontweight="bold",
     )
     ax.annotate(
-        f"OLS cutoff shifted (~{ols_boundary:.1f} hrs)",
-        xy=(ols_boundary, 0.5),
-        xytext=(ols_boundary + 1.1, 0.34),
+        f"OLS cutoff shifted: {ols_cut:.1f} px",
+        xy=(ols_cut, 0.5),
+        xytext=(515.0, 0.36),
         arrowprops={"arrowstyle": "->", "color": "#7570b3", "lw": 1.2},
         fontsize=8.5,
         color="#4a4480",
         fontweight="bold",
     )
 
-    ax.set_title("Why Use Sigmoid Instead of a Straight Line?")
-    ax.set_xlabel("Hours Studied")
-    ax.set_ylabel("Predicted Probability / Outcome")
-    ax.set_ylim(-0.22, 1.32)
-    ax.set_xlim(-1.8, 16.0)
-    ax.legend(loc="lower right", fontsize=9)
+    ax.set_title(
+        "Why Use Sigmoid Instead of a Straight Line?\n"
+        f"(UCI Raisin Dataset, n = 900 | Feature: {feature_names[1]})"
+    )
+    ax.set_xlabel(f"{feature_names[1]} (pixels)")
+    ax.set_ylabel("Predicted Probability / Variety")
+    ax.set_ylim(-0.24, 1.38)
+    ax.set_xlim(200.0, 1020.0)
+    ax.legend(loc="lower right", fontsize=8.3)
     fig.tight_layout()
     _save_or_close(fig, save_path, show)
 

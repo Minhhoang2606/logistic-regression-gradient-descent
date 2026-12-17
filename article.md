@@ -134,27 +134,27 @@ X_train = scaler.fit_transform(X_train_raw)
 X_test = scaler.transform(X_test_raw)
 ```
 
-Now that we know what our data looks like—and have split and standardized it cleanly—let's build the Logistic Regression algorithm itself, starting with a simple 1D example to see why a straight line isn't enough.
+Now that we know what our data looks like—and have split and standardized it cleanly—let's build the Logistic Regression algorithm itself, starting with a single real feature from our raisin dataset to see why a straight line isn't enough.
 
 ---
 
 ## 2. Why Linear Regression Breaks on Classification
 
-Suppose we want to answer a simple yes-or-no question: **given how many hours a student studied, will they pass (`1`) or fail (`0`) an exam?**
+Suppose we try to classify **Kecimen (`0`) vs. Besni (`1`)** using just **one feature** from Section 1: **`MajorAxisLength`** (how long each raisin is in pixels).
 
-Since you already know Linear Regression draws a line through data points, a natural first instinct is to fit a straight line to those `0`s and `1`s and treat its output as a probability—say, anything at or above `0.5` means "Pass," and anything below `0.5` means "Fail."
+Since you already know Linear Regression draws a straight line through data points, a natural first instinct is to fit a straight line to those `0`s and `1`s and treat its output as a probability—say, anything at or above `0.5` means `Besni`, and anything below `0.5` means `Kecimen`.
 
-Look at what happens when we actually try that:
+Look at what happens when we actually run that on all **900 real raisins**:
 
 ![Why Use Sigmoid Instead of a Straight Line](figures/01_why_sigmoid.png)
 
-That dashed purple line runs into three immediate problems:
+That dashed purple line runs into three immediate problems on our real dataset:
 
-1. **It predicts impossible probabilities.** Probabilities must live between `0` (`0%` chance) and `1` (`100%` chance). Yet a straight line extends forever in both directions—dropping below `0` on the left and climbing past `1` on the right (the shaded pink zones).
-2. **A single outlier hijacks the decision boundary and causes misclassifications.** Look at that one diligent student at `15.0` hours. Because Linear Regression minimizes the vertical distance from every point to the line, that far-right point pulls the right end of the line flatter, dragging its `0.5` cutoff to `~4.5` hours. As a result, the passing student at `4.2` hours (circled in red) falls below `0.5` and gets **misclassified as Fail**—while the Sigmoid curve stays centered at `~4.0` hours and classifies every student accurately.
-3. **Certainty should level off, not climb forever.** Going from `3.5` to `4.5` hours of study makes a huge difference around the pass/fail borderline. Going from `10` to `20` hours should not push someone's chance of passing from `100%` to `200%`—once you are confident it's a Pass, the probability should smoothly flatten out near `1`.
+1. **It predicts impossible probabilities on 101 real raisins.** Probabilities must live between `0` (`0%` chance) and `1` (`100%` chance). Yet a straight line keeps sloping forever—predicting `p < 0` for **15 shorter `Kecimen` grains** and `p > 1` for **86 longer `Besni` grains** (the shaded pink zones).
+2. **Extreme grains hijack the decision boundary and misclassify 28 `Besni` raisins.** Notice the extra-long `Besni` grains stretching out past `800–997` pixels on the right. Because Linear Regression minimizes vertical distance across all points, those long outliers pull the right side of the line flatter, dragging its `0.5` cutoff up to **`430.9` px** compared to Sigmoid's **`414.5` px**. Inside that shifted gap (`414.5–430.9` px), **28 real `Besni` grains** (highlighted in red) fall below `0.5` and get **misclassified as `Kecimen`** by OLS—while Logistic Regression catches them (`86.2%` vs. `85.2%` accuracy with a single feature).
+3. **Certainty should level off, not climb forever.** Around `400–450` px, a small change in grain length matters a lot. Once a raisin is `800` px or `950` px long, we are already certain it is `Besni`—the probability should smoothly flatten out near `1`, not climb past `100%`.
 
-What we really want is an **S-shaped curve** (the solid blue curve in the chart) that stays flat near `0` for low scores, rises steeply near the decision boundary, and levels off cleanly near `1` for high scores—never leaving `(0, 1)`.
+What we really want is an **S-shaped curve** (the solid blue curve in the chart) that stays flat near `0` for shorter `Kecimen` grains, rises steeply near the `414.5` px boundary, and levels off cleanly near `1` for longer `Besni` grains—never leaving `(0, 1)`.
 
 That S-shaped curve is called the **Sigmoid function**, and it is the bridge from Linear Regression to Logistic Regression.
 
@@ -164,14 +164,14 @@ That S-shaped curve is called the **Sigmoid function**, and it is the bridge fro
 
 Remember the first question from the introduction: *why is a classification algorithm called "regression"?*
 
-Because under the hood, Logistic Regression **does** start with a regular linear equation! For a single feature $x$ (like hours studied), it first computes a raw score $z$:
+Because under the hood, Logistic Regression **does** start with a regular linear equation! For a single standardized feature $x$ (like standardized `MajorAxisLength`), it first computes a raw score $z$:
 
 $$z = w \cdot x + b$$
 
 You can think of $z$ as an **unbounded confidence score** (often called a *logit*):
-- A **large positive** $z$ means strong evidence for `1` (Pass).
+- A **large positive** $z$ means strong evidence for `1` (`Besni`).
 - $z = 0$ means complete uncertainty (`50/50`).
-- A **large negative** $z$ means strong evidence for `0` (Fail).
+- A **large negative** $z$ means strong evidence for `0` (`Kecimen`).
 
 To turn that unbounded score $z$ into a valid probability between `0` and `1`, Logistic Regression passes $z$ through the **Sigmoid function**:
 
@@ -181,15 +181,15 @@ Don't worry about memorizing the formula—just plug in three simple values of $
 
 | Raw Score $z$ | Calculation $\frac{1}{1 + e^{-z}}$ | Predicted Probability $\hat{p}$ | Meaning |
 | :---: | :---: | :---: | :--- |
-| `-5` | $\frac{1}{1 + e^{5}} \approx \frac{1}{1 + 148.4}$ | `0.007` | Very confident it is `0` (Fail) |
+| `-5` | $\frac{1}{1 + e^{5}} \approx \frac{1}{1 + 148.4}$ | `0.007` | Very confident it is `0` (`Kecimen`) |
 | `0` | $\frac{1}{1 + e^{0}} = \frac{1}{1 + 1}$ | `0.500` | Right on the `50%` decision boundary |
-| `+5` | $\frac{1}{1 + e^{-5}} \approx \frac{1}{1 + 0.0067}$ | `0.993` | Very confident it is `1` (Pass) |
+| `+5` | $\frac{1}{1 + e^{-5}} \approx \frac{1}{1 + 0.0067}$ | `0.993` | Very confident it is `1` (`Besni`) |
 
 Notice how cleanly the two knobs inside $z = w \cdot x + b$ shape that S-curve:
 - **The weight $w$** controls how *steep* the transition is (larger $|w|$ makes the jump from `0` to `1` sharper; the sign of $w$ decides whether the curve slopes up or down).
 - **The bias $b$** slides the entire curve left or right, shifting where the `50%` cutoff lands.
 
-And when our dataset has multiple features (not just hours studied, but 7 raisin measurements $x_1, x_2, \dots, x_7$), we simply give each feature its own weight:
+And when our dataset includes all 7 raisin measurements ($x_1, x_2, \dots, x_7$), we simply give each feature its own weight:
 
 $$z = w_1 x_1 + w_2 x_2 + \dots + w_n x_n + b = \mathbf{w}^\top \mathbf{x} + b$$
 
@@ -218,11 +218,11 @@ Now we have a clean way to turn any set of weights $(w, b)$ into probabilities b
 
 Once our Sigmoid function produces a probability $\hat{p}$, we need a **scoreboard**—a way to measure how wrong our model's predictions are so it knows which direction to improve.
 
-Forget giant formulas for a moment and start with **one example** and a simple **`if / else` rule**:
-- **If the true label is `y = 1` (Passed):** we want $\hat{p}$ close to `1`, so we score the mistake as $-\log(\hat{p})$.
-- **If the true label is `y = 0` (Failed):** we want $\hat{p}$ close to `0` (meaning $1 - \hat{p}$ is close to `1`), so we score the mistake as $-\log(1 - \hat{p})$.
+Forget giant formulas for a moment and start with **one raisin grain** and a simple **`if / else` rule**:
+- **If the true variety is `y = 1` (`Besni`):** we want $\hat{p}$ close to `1`, so we score the mistake as $-\log(\hat{p})$.
+- **If the true variety is `y = 0` (`Kecimen`):** we want $\hat{p}$ close to `0` (meaning $1 - \hat{p}$ is close to `1`), so we score the mistake as $-\log(1 - \hat{p})$.
 
-Why the logarithm? Look at what $-\log(\hat{p})$ does for a passing student (`y = 1`):
+Why the logarithm? Look at what $-\log(\hat{p})$ does for a `Besni` grain (`y = 1`):
 
 | Model's Predicted Probability $\hat{p}$ | Log-Loss $-\log(\hat{p})$ | Interpretation |
 | :---: | :---: | :--- |
@@ -297,7 +297,7 @@ Because Log-Loss + Sigmoid forms a smooth convex bowl, imagine starting anywhere
 
 ### Let's Trace One Real Step by Hand (Zero Magic!)
 
-Suppose we have **1 student** who studied `x = 4` hours and **passed (`y = 1`)**, and our current model guesses too low: $\hat{p} = 0.20$.
+Suppose we have **1 raisin grain** whose standardized `MajorAxisLength` is `x = 1.5` (a relatively long grain), its true variety is **`Besni` (`y = 1`)**, and our current model guesses too low: $\hat{p} = 0.20$.
 
 Look at the prediction error ($\text{predicted} - \text{actual}$):
 
@@ -308,11 +308,11 @@ That negative sign tells us our guess was **too low**. Now look at how Gradient 
 - **Nudge the bias $b$:**
   $$b_{\text{new}} = b - \alpha \cdot \text{error} = b - 0.1 \times (-0.80) = b + 0.08$$
 - **Nudge the weight $w$:**
-  $$w_{\text{new}} = w - \alpha \cdot (\text{error} \cdot x) = w - 0.1 \times (-0.80 \times 4) = w + 0.32$$
+  $$w_{\text{new}} = w - \alpha \cdot (\text{error} \cdot x) = w - 0.1 \times (-0.80 \times 1.5) = w + 0.12$$
 
 Look at what just happened without memorizing any calculus:
 - Because we guessed **too low** ($\text{error} < 0$), subtracting a negative number pushed both $w$ and $b$ **up**.
-- Next time we see `x = 4`, $z = w \cdot x + b$ will be higher, pushing $\hat{p}$ up from `0.20` toward `1.0`!
+- Next time we see `x = 1.5`, $z = w \cdot x + b$ will be higher, pushing $\hat{p}$ up from `0.20` toward `1.0`!
 - And if we had guessed **too high** (say $\hat{p} = 0.80$ when `y = 0`), $\text{error} = +0.80$, so subtracting it would pull $w$ and $b$ **down**.
 
 ### Scaling Up to All $N$ Samples and Multiple Features
