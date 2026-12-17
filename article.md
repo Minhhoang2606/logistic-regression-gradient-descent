@@ -40,7 +40,7 @@ Two lines of code, and out come predictions. It feels effortless—almost magica
 
 Most tutorials answer those questions in one of two extremes: they either wave their hands and keep everything behind a library call, or they drop a wall of partial derivatives with zero intuition for *why* the math looks the way it does.
 
-In this guide, we take a visual-first path from zero to a working, production-clean classifier in pure NumPy. Our concrete goal is to classify **900 real raisin grains** from the **UCI Raisin Dataset** into two varieties—**Kecimen** (`0`) and **Besni** (`1`)—using 7 geometric image measurements such as area, axis lengths, and perimeter.
+In this guide, we take a visual-first path from zero to a working, production-clean classifier in pure NumPy. Our concrete goal is to classify **900 real raisin grains** from the [**UCI Raisin Dataset**](https://archive.ics.uci.edu/dataset/850/raisin) into two varieties—**Kecimen** (`0`) and **Besni** (`1`)—using 7 geometric image measurements such as area, axis lengths, and perimeter.
 
 Along the way, we will see *why* each piece exists before writing a single line of code:
 
@@ -54,7 +54,7 @@ Before writing a single equation, let's inspect the dataset we're trying to clas
 
 ## 1. Meet the Data & Exploratory Data Analysis (UCI Raisin Dataset)
 
-Our real-world dataset contains **900 raisin grains** harvested in Turkey, photographed with a machine-vision system (Çınar et al., 2020). Each row represents one raisin grain described by **7 morphological features**, and our task is a classic binary classification problem: predict whether each grain is **Kecimen (`0`)** or **Besni (`1`)**.
+The [**UCI Raisin Dataset**](https://archive.ics.uci.edu/dataset/850/raisin) is a real-world agricultural dataset containing **900 raisin grains** harvested in Turkey, photographed with a machine-vision system (Çınar et al., 2020). Each row represents one raisin grain described by **7 morphological features**, and our task is a classic binary classification problem: predict whether each grain is **Kecimen (`0`)** or **Besni (`1`)**.
 
 Here is what the raw dataset looks like at a glance (`900` rows, `0` missing values):
 

@@ -117,7 +117,7 @@ jupyter notebook logistic_regression_gd.ipynb
 
 ## Dataset Citation
 
-- **UCI Machine Learning Repository — Raisin Dataset**: Çınar, İ., Koklu, M., & Tasdemir, Ş. (2020). *Classification of Raisin Grains Using Machine Vision and Artificial Intelligence Methods*. Gazi Journal of Engineering Sciences, 6(3), 200–209.
+- [**UCI Machine Learning Repository — Raisin Dataset**](https://archive.ics.uci.edu/dataset/850/raisin): Çınar, İ., Koklu, M., & Tasdemir, Ş. (2020). *Classification of Raisin Grains Using Machine Vision and Artificial Intelligence Methods*. Gazi Journal of Engineering Sciences, 6(3), 200–209.
 
 ## License
 
