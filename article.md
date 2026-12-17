@@ -94,7 +94,7 @@ Here is what each of those 7 features measures and how widely their scales diffe
 | `Extent` | Ratio of grain area to its bounding-box area | `0.70` | `0.38` → `0.84` |
 | `Perimeter` | Length of the grain's outer boundary | `1,165.91` | `619.07` → `2,697.75` |
 
-![Exploratory Data Analysis — UCI Raisin Dataset](figures/03b_raisin_eda.png)
+![Exploratory Data Analysis — UCI Raisin Dataset](https://raw.githubusercontent.com/Minhhoang2606/logistic-regression-gradient-descent/main/figures/03b_raisin_eda.png)
 
 ### Four EDA Takeaways That Shape Our Entire Pipeline
 
@@ -105,7 +105,7 @@ Looking at the numbers and the two charts above reveals four practical facts bef
 3. **Clear visual separation between varieties.** In the left boxplot, `Besni` grains (red) consistently score higher than `Kecimen` grains (blue) on size features like `Perimeter`, `MajorAxisLength`, and `Area`, while `Extent` overlaps heavily. That tells us a linear classifier should separate the two varieties reasonably well.
 4. **Strong collinearity among size measurements.** Look at the right correlation heatmap: `Area` and `ConvexArea` have a correlation of `1.00`, and `MajorAxisLength` and `Perimeter` sit at `0.98`. Keep that fact in your back pocket—later in Section 7, it explains why adding mild **L2 regularization** keeps redundant feature weights steady.
 
-In [`src/preprocessing.py`](src/preprocessing.py), preparing the dataset cleanly takes just a few lines:
+In [`src/preprocessing.py`](https://github.com/Minhhoang2606/logistic-regression-gradient-descent/blob/main/src/preprocessing.py), preparing the dataset cleanly takes just a few lines:
 
 ```python
 # Load features/labels, split with stratified shuffling, and scale using training statistics only.
@@ -131,7 +131,7 @@ Since you already know Linear Regression draws a straight line through data poin
 
 Look at what happens when we actually run that on all **900 real raisins**:
 
-![Why Use Sigmoid Instead of a Straight Line](figures/01_why_sigmoid.png)
+![Why Use Sigmoid Instead of a Straight Line](https://raw.githubusercontent.com/Minhhoang2606/logistic-regression-gradient-descent/main/figures/01_why_sigmoid.png)
 
 That dashed purple line runs into three immediate problems on our real dataset:
 
@@ -149,32 +149,32 @@ That S-shaped curve is called the **Sigmoid function**, and it is the bridge fro
 
 Remember the first question from the introduction: *why is a classification algorithm called "regression"?*
 
-Because under the hood, Logistic Regression **does** start with a regular linear equation! For a single standardized feature $x$ (like standardized `MajorAxisLength`), it first computes a raw score $z$:
+Because under the hood, Logistic Regression **does** start with a regular linear equation! For a single standardized feature `x` (like standardized `MajorAxisLength`), it first computes a raw score `z`:
 
 $$z = w \cdot x + b$$
 
-You can think of $z$ as an **unbounded confidence score** (often called a *logit*):
-- A **large positive** $z$ means strong evidence for `1` (`Besni`).
-- $z = 0$ means complete uncertainty (`50/50`).
-- A **large negative** $z$ means strong evidence for `0` (`Kecimen`).
+You can think of `z` as an **unbounded confidence score** (often called a *logit*):
+- A **large positive** `z` means strong evidence for `1` (`Besni`).
+- `z = 0` means complete uncertainty (`50/50`).
+- A **large negative** `z` means strong evidence for `0` (`Kecimen`).
 
-To turn that unbounded score $z$ into a valid probability between `0` and `1`, Logistic Regression passes $z$ through the **Sigmoid function**:
+To turn that unbounded score `z` into a valid probability between `0` and `1`, Logistic Regression passes `z` through the **Sigmoid function**:
 
 $$\hat{p} = \sigma(z) = \frac{1}{1 + e^{-z}}$$
 
-Don't worry about memorizing the formula—just plug in three simple values of $z$ to see how it behaves:
+Don't worry about memorizing the formula—just plug in three simple values of `z` to see how it behaves:
 
-| Raw Score $z$ | Calculation $\frac{1}{1 + e^{-z}}$ | Predicted Probability $\hat{p}$ | Meaning |
+| Raw Score `z` | Calculation `1 / (1 + e⁻ᶻ)` | Predicted Probability `p̂` | Meaning |
 | :---: | :---: | :---: | :--- |
-| `-5` | $\frac{1}{1 + e^{5}} \approx \frac{1}{1 + 148.4}$ | `0.007` | Very confident it is `0` (`Kecimen`) |
-| `0` | $\frac{1}{1 + e^{0}} = \frac{1}{1 + 1}$ | `0.500` | Right on the `50%` decision boundary |
-| `+5` | $\frac{1}{1 + e^{-5}} \approx \frac{1}{1 + 0.0067}$ | `0.993` | Very confident it is `1` (`Besni`) |
+| `-5` | `1 / (1 + e⁵) ≈ 1 / (1 + 148.4)` | `0.007` | Very confident it is `0` (`Kecimen`) |
+| `0` | `1 / (1 + e⁰) = 1 / (1 + 1)` | `0.500` | Right on the `50%` decision boundary |
+| `+5` | `1 / (1 + e⁻⁵) ≈ 1 / (1 + 0.0067)` | `0.993` | Very confident it is `1` (`Besni`) |
 
-Notice how cleanly the two knobs inside $z = w \cdot x + b$ shape that S-curve:
-- **The weight $w$** controls how *steep* the transition is (larger $|w|$ makes the jump from `0` to `1` sharper; the sign of $w$ decides whether the curve slopes up or down).
-- **The bias $b$** slides the entire curve left or right, shifting where the `50%` cutoff lands.
+Notice how cleanly the two knobs inside `z = w · x + b` shape that S-curve:
+- **The weight `w`** controls how *steep* the transition is (larger `|w|` makes the jump from `0` to `1` sharper; the sign of `w` decides whether the curve slopes up or down).
+- **The bias `b`** slides the entire curve left or right, shifting where the `50%` cutoff lands.
 
-And when our dataset includes all 7 raisin measurements ($x_1, x_2, \dots, x_7$), we simply give each feature its own weight:
+And when our dataset includes all 7 raisin measurements (`x₁, x₂, ..., x₇`), we simply give each feature its own weight:
 
 $$z = w_1 x_1 + w_2 x_2 + \dots + w_n x_n + b = \mathbf{w}^\top \mathbf{x} + b$$
 
@@ -182,7 +182,7 @@ $$z = w_1 x_1 + w_2 x_2 + \dots + w_n x_n + b = \mathbf{w}^\top \mathbf{x} + b$$
 
 If you write `1 / (1 + np.exp(-z))` directly in Python, large negative scores like `z = -1000` force NumPy to compute `np.exp(1000)`, which overflows standard 64-bit floating-point numbers and triggers runtime warnings.
 
-In [`src/model.py`](src/model.py), we avoid that cleanly by clipping extreme scores to `[-500, 500]` first (since $\sigma(-500)$ and $\sigma(500)$ are already indistinguishable from `0` and `1` at floating-point precision):
+In [`src/model.py`](https://github.com/Minhhoang2606/logistic-regression-gradient-descent/blob/main/src/model.py), we avoid that cleanly by clipping extreme scores to `[-500, 500]` first (since `σ(-500)` and `σ(500)` are already indistinguishable from `0` and `1` at floating-point precision):
 
 ```python
 import numpy as np
@@ -195,45 +195,45 @@ def sigmoid(z: np.ndarray | float) -> np.ndarray | float:
     return float(result) if np.isscalar(z) else result
 ```
 
-Now we have a clean way to turn any set of weights $(w, b)$ into probabilities between `0` and `1`. Next comes the heart of machine learning: **how do we score how good or bad a model's probabilities are so it can learn better weights?**
+Now we have a clean way to turn any set of weights `(w, b)` into probabilities between `0` and `1`. Next comes the heart of machine learning: **how do we score how good or bad a model's probabilities are so it can learn better weights?**
 
 ---
 
 ## 4. How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
 
-Once our Sigmoid function produces a probability $\hat{p}$, we still don't know whether our current weights $(w, b)$ are any good. To learn, the model needs a **loss function**—a single scoreboard number that measures how wrong its predicted probabilities are compared to the true labels across all raisins. With a clear loss score, training becomes a concrete goal: **adjust the weights to push that loss as close to `0` as possible**.
+Once our Sigmoid function produces a probability `p̂`, we still don't know whether our current weights `(w, b)` are any good. To learn, the model needs a **loss function**—a single scoreboard number that measures how wrong its predicted probabilities are compared to the true labels across all raisins. With a clear loss score, training becomes a concrete goal: **adjust the weights to push that loss as close to `0` as possible**.
 
 ### Building the Loss Scoreboard in 3 Simple Steps
 
 You can design the exact right loss scoreboard in three commonsense steps:
 
-1. **Always score the probability given to the *true* variety ($p_{\text{true}}$).** Sigmoid gives $\hat{p} = P(\text{Besni})$. Since there are only two varieties, $P(\text{Kecimen})$ must be $1 - \hat{p}$ (for example, `80%` `Besni` means `20%` `Kecimen`). So for **one raisin grain**, the probability our model gave to the **right answer** is:
-   - $\hat{p}$ if the grain really is `Besni` (`y = 1`),
-   - $1 - \hat{p}$ if the grain really is `Kecimen` (`y = 0`).
-   We want $p_{\text{true}}$ as close to `1.0` as possible on every grain.
-2. **Take `log(...)` to turn multiplying probabilities into adding them.** By basic probability rules, how likely the model thinks *all* `900` grains are together is the **product** of their individual $p_{\text{true}}$ values ($0.85 \times 0.90 \times \dots$). Multiply 900 decimals together and a computer rounds $0.85^{900} \approx 10^{-64}$ toward `0.0`! Because $\log(a \times b) = \log(a) + \log(b)$, taking the logarithm turns that fragile product into a safe **sum** without changing which weights are best.
-3. **Add a minus sign (`-`) so smaller means better.** For any probability in `(0, 1)`, $\log(p_{\text{true}})$ is **negative** (e.g., $\log(0.99) \approx -0.01$, $\log(0.01) \approx -4.61$). Putting a `-` in front flips those numbers positive so `0` means *perfect* and bigger means *worse*—turning our goal into **minimizing** a positive loss. *(In statistics, these three steps are called **minimizing negative log-likelihood**.)*
+1. **Always score the probability given to the *true* variety (`p_true`).** Sigmoid gives `p̂ = P(Besni)`. Since there are only two varieties, `P(Kecimen)` must be `1 - p̂` (for example, `80%` `Besni` means `20%` `Kecimen`). So for **one raisin grain**, the probability our model gave to the **right answer** is:
+   - `p̂` if the grain really is `Besni` (`y = 1`),
+   - `1 - p̂` if the grain really is `Kecimen` (`y = 0`).
+   We want `p_true` as close to `1.0` as possible on every grain.
+2. **Take `log(...)` to turn multiplying probabilities into adding them.** By basic probability rules, how likely the model thinks *all* `900` grains are together is the **product** of their individual `p_true` values (`0.85 × 0.90 × ...`). Multiply 900 decimals together and a computer rounds `0.85⁹⁰⁰ ≈ 10⁻⁶⁴` toward `0.0`! Because `log(a × b) = log(a) + log(b)`, taking the logarithm turns that fragile product into a safe **sum** without changing which weights are best.
+3. **Add a minus sign (`-`) so smaller means better.** For any probability in `(0, 1)`, `log(p_true)` is **negative** (e.g., `log(0.99) ≈ -0.01`, `log(0.01) ≈ -4.61`). Putting a `-` in front flips those numbers positive so `0` means *perfect* and bigger means *worse*—turning our goal into **minimizing** a positive loss. *(In statistics, these three steps are called **minimizing negative log-likelihood**.)*
 
 Put those three steps together and we get a simple **`if / else` rule** for one raisin grain:
-- **If the true variety is `y = 1` (`Besni`):** $p_{\text{true}} = \hat{p}$, so $\text{Loss} = -\log(\hat{p})$.
-- **If the true variety is `y = 0` (`Kecimen`):** $p_{\text{true}} = 1 - \hat{p}$, so $\text{Loss} = -\log(1 - \hat{p})$.
+- **If the true variety is `y = 1` (`Besni`):** `p_true = p̂`, so `Loss = -log(p̂)`.
+- **If the true variety is `y = 0` (`Kecimen`):** `p_true = 1 - p̂`, so `Loss = -log(1 - p̂)`.
 
-Look at what $-\log(\hat{p})$ does numerically for a `Besni` grain (`y = 1`):
+Look at what `-log(p̂)` does numerically for a `Besni` grain (`y = 1`):
 
-| Model's Predicted Probability $\hat{p}$ | Log-Loss $-\log(\hat{p})$ | Interpretation |
+| Model's Predicted Probability `p̂` | Log-Loss `-log(p̂)` | Interpretation |
 | :---: | :---: | :--- |
-| `0.99` | `0.010` | Confident and right $\to$ almost zero loss |
-| `0.50` | `0.693` | Sitting on the fence $\to$ moderate loss |
-| `0.01` | `4.605` | Confident and wrong $\to$ **huge loss!** |
+| `0.99` | `0.010` | Confident and right → almost zero loss |
+| `0.50` | `0.693` | Sitting on the fence → moderate loss |
+| `0.01` | `4.605` | Confident and wrong → **huge loss!** |
 
 You can see both cases side by side below:
 
-![Log-Loss Intuition](figures/02_log_loss_intuition.png)
+![Log-Loss Intuition](https://raw.githubusercontent.com/Minhhoang2606/logistic-regression-gradient-descent/main/figures/02_log_loss_intuition.png)
 
 ### Why Not Just Use Mean Squared Error (MSE)?
 
-If you used Linear Regression before, you might wonder why we don't simply measure $(y - \hat{p})^2$. Two reasons:
-1. **MSE barely punishes overconfident mistakes.** If `y = 1`, predicting `0.01` gives an MSE of $0.99^2 \approx 0.98$, barely worse than predicting `0.30` ($0.49$). Log-Loss, by contrast, shoots steeply upward toward $\infty$ whenever the model is confidently wrong.
+If you used Linear Regression before, you might wonder why we don't simply measure `(y - p̂)²`. Two reasons:
+1. **MSE barely punishes overconfident mistakes.** If `y = 1`, predicting `0.01` gives an MSE of `0.99² ≈ 0.98`, barely worse than predicting `0.30` (`0.49`). Log-Loss, by contrast, shoots steeply upward toward `∞` whenever the model is confidently wrong.
 2. **MSE + Sigmoid creates a bumpy surface.** Combining squared error with the S-shaped Sigmoid curve produces flat, non-convex plateaus where learning stalls. Combining **Log-Loss + Sigmoid** guarantees a single smooth, **convex bowl**—meaning there is only **one** bottom to find, with no false traps.
 
 ### Writing the `if / else` Rule as One Clean Formula
@@ -243,10 +243,10 @@ Instead of writing two separate equations for `y = 1` and `y = 0`, mathematician
 $$\text{Loss} = -\Big[ y \log(\hat{p}) + (1 - y)\log(1 - \hat{p}) \Big]$$
 
 Check both cases—it really is just our `if / else` rule in disguise:
-- When `y = 1`, the `(1 - y)` factor becomes `0`, wiping out the second half and leaving $-\log(\hat{p})$.
-- When `y = 0`, the `y` factor becomes `0`, wiping out the first half and leaving $-\log(1 - \hat{p})$.
+- When `y = 1`, the `(1 - y)` factor becomes `0`, wiping out the second half and leaving `-log(p̂)`.
+- When `y = 0`, the `y` factor becomes `0`, wiping out the first half and leaving `-log(1 - p̂)`.
 
-To score the whole dataset of $N$ examples, we simply take the **average** across every sample:
+To score the whole dataset of `N` examples, we simply take the **average** across every sample:
 
 $$J(\mathbf{w}, b) = -\frac{1}{N}\sum_{i=1}^{N}\Big[ y_i \log(\hat{p}_i) + (1 - y_i)\log(1 - \hat{p}_i) \Big]$$
 
@@ -256,7 +256,7 @@ This average score is called **Binary Cross-Entropy** (or **Log-Loss**).
 
 In real Python code, what happens if a confident model outputs `y_proba = 1.0` for a sample whose true label is `y_true = 1`? Even though the prediction is *perfect*, NumPy evaluates `(1 - 1.0) * np.log(1 - 1.0)` = `0.0 * np.log(0.0)` = `0.0 * (-inf)`, which produces **`NaN`** in IEEE floating-point math and poisons the rest of training.
 
-In [`src/model.py`](src/model.py), we prevent that cleanly by clipping probabilities just inside `(0, 1)` (to `[1e-15, 1 - 1e-15]`) before taking logarithms:
+In [`src/model.py`](https://github.com/Minhhoang2606/logistic-regression-gradient-descent/blob/main/src/model.py), we prevent that cleanly by clipping probabilities just inside `(0, 1)` (to `[1e-15, 1 - 1e-15]`) before taking logarithms:
 
 ```python
 import numpy as np
@@ -278,7 +278,7 @@ Now we know how to turn weights into probabilities (Section 3) and how to score 
 
 ## 5. Gradient Descent — Walking Downhill Without Getting Lost
 
-One big question remains: **how does the model actually find the best weights $(w, b)$?**
+One big question remains: **how does the model actually find the best weights `(w, b)`?**
 
 In Linear Regression, you can solve for the best line directly using a closed-form algebra equation. In Logistic Regression, because the Sigmoid function wraps our linear score inside logarithms, **no closed-form shortcut exists**. Instead, we let the model improve **one small step at a time** using **Gradient Descent**.
 
@@ -291,35 +291,38 @@ Because Log-Loss + Sigmoid forms a smooth convex bowl, imagine starting anywhere
 
 ### Let's Trace One Real Step by Hand (Zero Magic!)
 
-Suppose we have **1 raisin grain** whose standardized `MajorAxisLength` is `x = 1.5` (a relatively long grain), its true variety is **`Besni` (`y = 1`)**, and our current model guesses too low: $\hat{p} = 0.20$.
+Suppose we have **1 raisin grain** whose standardized `MajorAxisLength` is `x = 1.5` (a relatively long grain), its true variety is **`Besni` (`y = 1`)**, and our current model guesses too low: `p̂ = 0.20`.
 
-Look at the prediction error ($\text{predicted} - \text{actual}$):
+Look at the prediction error (`predicted - actual`):
 
 $$\text{error} = \hat{p} - y = 0.20 - 1 = -0.80$$
 
-That negative sign tells us our guess was **too low**. Now look at how Gradient Descent nudges `b` and `w` using a step size (learning rate) of $\alpha = 0.1$:
+That negative sign tells us our guess was **too low**. Now look at how Gradient Descent nudges `b` and `w` using a step size (learning rate) of `α = 0.1`:
 
-- **Nudge the bias $b$:**
-  $$b_{\text{new}} = b - \alpha \cdot \text{error} = b - 0.1 \times (-0.80) = b + 0.08$$
-- **Nudge the weight $w$:**
-  $$w_{\text{new}} = w - \alpha \cdot (\text{error} \cdot x) = w - 0.1 \times (-0.80 \times 1.5) = w + 0.12$$
+**Nudge the bias `b`:**
+
+$$b_{\text{new}} = b - \alpha \cdot \text{error} = b - 0.1 \times (-0.80) = b + 0.08$$
+
+**Nudge the weight `w`:**
+
+$$w_{\text{new}} = w - \alpha \cdot (\text{error} \cdot x) = w - 0.1 \times (-0.80 \times 1.5) = w + 0.12$$
 
 Look at what just happened without memorizing any calculus:
-- Because we guessed **too low** ($\text{error} < 0$), subtracting a negative number pushed both $w$ and $b$ **up**.
-- Next time we see `x = 1.5`, $z = w \cdot x + b$ will be higher, pushing $\hat{p}$ up from `0.20` toward `1.0`!
-- And if we had guessed **too high** (say $\hat{p} = 0.80$ when `y = 0`), $\text{error} = +0.80$, so subtracting it would pull $w$ and $b$ **down**.
+- Because we guessed **too low** (`error < 0`), subtracting a negative number pushed both `w` and `b` **up**.
+- Next time we see `x = 1.5`, `z = w · x + b` will be higher, pushing `p̂` up from `0.20` toward `1.0`!
+- And if we had guessed **too high** (say `p̂ = 0.80` when `y = 0`), `error = +0.80`, so subtracting it would pull `w` and `b` **down**.
 
-### Scaling Up to All $N$ Samples and Multiple Features
+### Scaling Up to All `N` Samples and Multiple Features
 
-To update the weights using all $N$ training examples at once, we just **average** those nudges across every sample:
+To update the weights using all `N` training examples at once, we just **average** those nudges across every sample:
 
 $$\frac{\partial J}{\partial \mathbf{w}} = \frac{1}{N}\mathbf{X}^\top(\hat{\mathbf{p}} - \mathbf{y}), \qquad \frac{\partial J}{\partial b} = \frac{1}{N}\sum_{i=1}^{N}(\hat{p}_i - y_i)$$
 
 $$\mathbf{w} \leftarrow \mathbf{w} - \alpha \frac{\partial J}{\partial \mathbf{w}}, \qquad b \leftarrow b - \alpha \frac{\partial J}{\partial b}$$
 
-> **Why dividing by $N$ is mandatory:** Averaging the gradient keeps the step size consistent whether you train on `50` rows or `50,000` rows. A very common beginner bug is omitting `/ N`, which turns `learning_rate = 0.01` into an effective step of `7.2` on a 720-row dataset and makes training bounce wildly.
+> **Why dividing by `N` is mandatory:** Averaging the gradient keeps the step size consistent whether you train on `50` rows or `50,000` rows. A very common beginner bug is omitting `/ N`, which turns `learning_rate = 0.01` into an effective step of `7.2` on a 720-row dataset and makes training bounce wildly.
 
-In [`src/model.py`](src/model.py), the core gradient step (before optional regularization) is just four lines of NumPy:
+In [`src/model.py`](https://github.com/Minhhoang2606/logistic-regression-gradient-descent/blob/main/src/model.py), the core gradient step (before optional regularization) is just four lines of NumPy:
 
 ```python
 y_proba = sigmoid(X @ weights + bias)
@@ -329,11 +332,11 @@ grad_w = (X.T @ errors) / len(y)
 grad_b = float(np.mean(errors))
 ```
 
-### Choosing the Learning Rate ($\alpha$)
+### Choosing the Learning Rate (`α`)
 
-The learning rate $\alpha$ controls how big each downhill step is, and picking it is a balancing act:
+The learning rate `α` controls how big each downhill step is, and picking it is a balancing act:
 
-![Gradient Descent Contour and Learning Rate Comparison](figures/03_gd_contour_and_lr.png)
+![Gradient Descent Contour and Learning Rate Comparison](https://raw.githubusercontent.com/Minhhoang2606/logistic-regression-gradient-descent/main/figures/03_gd_contour_and_lr.png)
 
 - **Left panel:** Starting from `(w = 0, b = 0)`, Gradient Descent takes steady steps perpendicular to the contour rings straight into the bowl's minimum (`★`).
 - **Right panel:**
@@ -365,7 +368,7 @@ Depending on the batch size you choose, Gradient Descent comes in three classic 
 
 In Mini-Batch GD and SGD, we shuffle the `720` training rows at the start of every epoch so the model never learns an accidental row order. Notice also that `720` is not evenly divisible by `32` (`720 = 22 × 32 + 16`), leaving a smaller remainder batch of `16` grains at the end.
 
-In [`src/model.py`](src/model.py), iterating with contiguous index slices handles any remainder batch cleanly in one pass—avoiding a common bug where a remainder slice accidentally re-processes the previous full batch or crashes when a remainder has size `1`:
+In [`src/model.py`](https://github.com/Minhhoang2606/logistic-regression-gradient-descent/blob/main/src/model.py), iterating with contiguous index slices handles any remainder batch cleanly in one pass—avoiding a common bug where a remainder slice accidentally re-processes the previous full batch or crashes when a remainder has size `1`:
 
 ```python
 # Shuffle once per epoch when using mini-batches or SGD, then step through contiguous slices.
@@ -387,7 +390,7 @@ for start in range(0, n_samples, effective_batch):
 
 A common plotting mistake is comparing Batch GD (which logs `1` point per epoch) directly against SGD (which logs `720` points per epoch) on the same `"Iterations"` axis—making Batch GD look 720× shorter. To compare them apples-to-apples, we evaluate the **full-training-set loss once at the end of every epoch** on the left, and zoom in on individual batch updates on the right:
 
-![Batch vs. Mini-Batch vs. SGD](figures/04_batch_minibatch_sgd.png)
+![Batch vs. Mini-Batch vs. SGD](https://raw.githubusercontent.com/Minhhoang2606/logistic-regression-gradient-descent/main/figures/04_batch_minibatch_sgd.png)
 
 - **Left panel (Epoch-by-Epoch):** Because Mini-Batch (`23` updates/epoch) and SGD (`720` updates/epoch) adjust weights many times per pass over the data, they plunge toward the minimum in fewer epochs than Batch GD (`1` update/epoch). Over `100` epochs, all three reach nearly identical test performance (`86.7%` accuracy).
 - **Right panel (Update-by-Update Noise):** Zooming into the first `100` updates makes the noise contrast unmistakable: **Batch GD** (blue) descends smoothly with zero batch jitter because every update averages all `720` grains, **Mini-Batch** (`32` grains) shows moderate jitter, and **SGD** (`1` grain) swings sharply whenever an unusual raisin appears.
@@ -396,10 +399,10 @@ A common plotting mistake is comparing Batch GD (which logs `1` point per epoch)
 
 In Section 2, a single feature (`MajorAxisLength`) gave us a 1D cutoff point (`414.5` px). When we train our from-scratch model on **two** standardized features—`MajorAxisLength` and `MinorAxisLength`—we can literally *see* what Logistic Regression learns in 2D:
 
-![2D Decision Boundary](figures/05_decision_boundary_2d.png)
+![2D Decision Boundary](https://raw.githubusercontent.com/Minhhoang2606/logistic-regression-gradient-descent/main/figures/05_decision_boundary_2d.png)
 
 Notice two key geometric facts on the `180` unseen test raisins:
-- **Logistic Regression always learns a straight boundary** (the dashed black line where $w_1 x_1 + w_2 x_2 + b = 0$, corresponding to $P(\text{Besni}) = 0.50$).
+- **Logistic Regression always learns a straight boundary** (the dashed black line where `w₁x₁ + w₂x₂ + b = 0`, corresponding to `P(Besni) = 0.50`).
 - **Smooth probability contours radiate outward from that line:** deep blue on the left (`Kecimen`), faded white right along the uncertain border (`~0.50`), and deep red on the right (`Besni`). With just these 2 features, the model already reaches **`86.7%` test accuracy**.
 
 When we use all **7 raisin features**, the exact same geometry simply becomes a flat boundary in 7-dimensional space. Next, let's evaluate that full 7-feature model properly beyond raw accuracy, introduce L2 regularization for those collinear size measurements we spotted in Section 1, and verify our weights against `scikit-learn`.
@@ -415,9 +418,9 @@ Once our full 7-feature model finishes training, it is tempting to print a singl
 
 ### Looking Beyond Accuracy on the Test Set
 
-In [`src/metrics.py`](src/metrics.py), we compute a full diagnostic suite from scratch and visualize it across three panels:
+In [`src/metrics.py`](https://github.com/Minhhoang2606/logistic-regression-gradient-descent/blob/main/src/metrics.py), we compute a full diagnostic suite from scratch and visualize it across three panels:
 
-![Test Set Evaluation Diagnostics](figures/06_evaluation_diagnostics.png)
+![Test Set Evaluation Diagnostics](https://raw.githubusercontent.com/Minhhoang2606/logistic-regression-gradient-descent/main/figures/06_evaluation_diagnostics.png)
 
 - **Left panel — Confusion Matrix (`n = 180`):** Our model correctly identifies `78` `Kecimen` grains (`TN`) and `78` `Besni` grains (`TP`), with exactly `12` false positives (`FP`) and `12` false negatives (`FN`). That gives completely balanced **Accuracy (`86.7%`)**, **Precision (`86.7%`)**, **Recall / Sensitivity (`86.7%`)**, **Specificity (`86.7%`)**, and **F1-Score (`86.7%`)**.
 - **Center panel — ROC Curve & AUC (`0.935`):** Instead of locking in a single `0.5` cutoff, the ROC curve sweeps the threshold from `1.0` down to `0.0`. An **AUC of `0.935`** (far above the `0.500` dashed coin-flip line) has an intuitive meaning: if you pick one random `Besni` grain and one random `Kecimen` grain, there is a **`93.5%` chance** our model assigns the `Besni` grain a higher probability.
@@ -431,11 +434,11 @@ That is where an optional **L2 regularization penalty** (the same idea behind Ri
 
 $$J_{\text{reg}}(\mathbf{w}, b) = J(\mathbf{w}, b) + \frac{\lambda}{2}\|\mathbf{w}\|_2^2$$
 
-- Here $\lambda \ge 0$ (`l2_reg` in [`src/model.py`](src/model.py), defaulting to `0.0` for pure Logistic Regression) controls how strongly we discourage oversized weights.
-- During Gradient Descent, this simply adds $+\lambda \mathbf{w}$ to $\frac{\partial J}{\partial \mathbf{w}}$—nudging overly large weights slightly back toward `0` on every step.
-- **Crucial detail:** we **never** penalize the bias $b$, because $b$ only shifts the baseline threshold and does not measure feature sensitivity.
+- Here `λ ≥ 0` (`l2_reg` in [`src/model.py`](https://github.com/Minhhoang2606/logistic-regression-gradient-descent/blob/main/src/model.py), defaulting to `0.0` for pure Logistic Regression) controls how strongly we discourage oversized weights.
+- During Gradient Descent, this simply adds `+λw` to the weight gradient—nudging overly large weights slightly back toward `0` on every step.
+- **Crucial detail:** we **never** penalize the bias `b`, because `b` only shifts the baseline threshold and does not measure feature sensitivity.
 
-In our UCI Raisin benchmark, we use a mild $\lambda = 10^{-3}$. Because `scikit-learn` defines regularization via $C$ (the *inverse* of total penalty strength), our $\lambda$ maps directly to `scikit-learn` via:
+In our UCI Raisin benchmark, we use a mild `λ = 10⁻³`. Because `scikit-learn` defines regularization via `C` (the *inverse* of total penalty strength), our `λ` maps directly to `scikit-learn` via:
 
 $$C = \frac{1}{N_{\text{train}} \cdot \lambda} = \frac{1}{720 \times 0.001} \approx 1.3889$$
 
@@ -443,7 +446,7 @@ $$C = \frac{1}{N_{\text{train}} \cdot \lambda} = \frac{1}{720 \times 0.001} \app
 
 Now comes the ultimate sanity check: if our gradients, averaged updates, L2 penalty, and convergence stopping are all mathematically sound, our converged Batch GD model should arrive at the **exact same solution** as `scikit-learn`'s production `LogisticRegression` solver.
 
-Here are the verified test-set results across all five runs (`n = 180`, from [`outputs/metrics_summary.json`](outputs/metrics_summary.json)):
+Here are the verified test-set results across all five runs (`n = 180`, from [`outputs/metrics_summary.json`](https://github.com/Minhhoang2606/logistic-regression-gradient-descent/blob/main/outputs/metrics_summary.json)):
 
 | Model | Accuracy | F1-Score | ROC-AUC | Log-Loss |
 | :--- | :---: | :---: | :---: | :---: |
@@ -455,11 +458,11 @@ Here are the verified test-set results across all five runs (`n = 180`, from [`o
 
 Every test metric matches to **four decimal places**—and comparing the learned parameters side by side confirms why:
 
-![Learned Weights Comparison](figures/07_feature_weights_and_sklearn_check.png)
+![Learned Weights Comparison](https://raw.githubusercontent.com/Minhhoang2606/logistic-regression-gradient-descent/main/figures/07_feature_weights_and_sklearn_check.png)
 
-- **Near-identical parameters:** Across all 7 standardized weights and the bias, the largest difference is $\max |w_{\text{scratch}} - w_{\text{sklearn}}| = 2.96 \times 10^{-4}$ and $|b_{\text{scratch}} - b_{\text{sklearn}}| = 4.35 \times 10^{-6}$.
+- **Near-identical parameters:** Across all 7 standardized weights and the bias, the largest difference is `max |w_scratch - w_sklearn| = 2.96 × 10⁻⁴` and `|b_scratch - b_sklearn| = 4.35 × 10⁻⁶`.
 - **Interpreting the weights:** Because every feature was standardized first, we can compare weights directly on the same scale: `Perimeter` (`+2.49`) is the strongest positive driver pushing predictions toward `Besni`, while `MinorAxisLength` (`-0.71`) carries a negative weight once `Perimeter` and `Area` are accounted for (meaning a raisin with a large perimeter relative to its width is even more elongated and therefore more likely `Besni`).
-- **Automated proof in tests:** Our unit test suite in [`tests/test_logistic_regression.py`](tests/test_logistic_regression.py) also checks analytical gradients against numerical finite differences (matching to `< 1e-6`), boundary stability in `sigmoid` and `binary_cross_entropy`, remainder-batch edge cases, and `scikit-learn` equivalence automatically.
+- **Automated proof in tests:** Our unit test suite in [`tests/test_logistic_regression.py`](https://github.com/Minhhoang2606/logistic-regression-gradient-descent/blob/main/tests/test_logistic_regression.py) also checks analytical gradients against numerical finite differences (matching to `< 1e-6`), boundary stability in `sigmoid` and `binary_cross_entropy`, remainder-batch edge cases, and `scikit-learn` equivalence automatically.
 
 We now have a complete, verified Logistic Regression implementation from scratch. In the final section, let's wrap up with a checklist of beginner pitfalls to watch out for, a compact math cheat sheet, and ideas for what to try next.
 
@@ -471,7 +474,7 @@ If you build Logistic Regression from scratch on your own datasets, keeping thes
 
 ### 5 Common Beginner Pitfalls to Avoid
 
-1. **Forgetting to divide the gradient by batch size $N$.** Without `/ N`, your effective learning rate silently scales with the number of rows—turning a safe `lr = 0.01` into an unstable jump as soon as your dataset grows.
+1. **Forgetting to divide the gradient by batch size `N`.** Without `/ N`, your effective learning rate silently scales with the number of rows—turning a safe `lr = 0.01` into an unstable jump as soon as your dataset grows.
 2. **Standardizing before splitting (data leakage).** Always fit your scaler (`mean` and `std`) strictly on `X_train` and apply those statistics to `X_test`. Computing statistics on the full dataset leaks test distribution information into training.
 3. **Leaving `np.exp(-z)` and `np.log(p)` unclipped.** Large negative logits overflow `exp()`, and exact `0.0` or `1.0` probabilities turn `0 * log(0)` into `NaN`. Clipping logits in `sigmoid()` and probabilities in `binary_cross_entropy()` keeps training rock-solid.
 4. **Comparing Batch vs. Mini-Batch loss on inconsistent x-axes.** Batch GD updates weights once per epoch, while Mini-Batch and SGD update many times per epoch. Always evaluate full-dataset loss once per epoch when comparing convergence speed.
@@ -483,15 +486,23 @@ If you build Logistic Regression from scratch on your own datasets, keeping thes
 
 Now that every single symbol has earned its place visually, here is the entire algorithm on one card:
 
-1. **Linear Score (Logit) & Sigmoid Mapping** — turn inputs into a probability in `(0, 1)`:
-   $$z = \mathbf{w}^\top \mathbf{x} + b, \qquad \hat{p} = \sigma(z) = \frac{1}{1 + e^{-z}}$$
-2. **Binary Cross-Entropy (Log-Loss)** — score prediction mistakes across $N$ samples:
-   $$J(\mathbf{w}, b) = -\frac{1}{N}\sum_{i=1}^{N}\Big[y_i \log(\hat{p}_i) + (1 - y_i)\log(1 - \hat{p}_i)\Big]$$
-3. **Averaged Gradient Descent Updates** — walk downhill step by step:
-   $$\frac{\partial J}{\partial \mathbf{w}} = \frac{1}{N}\mathbf{X}^\top(\hat{\mathbf{p}} - \mathbf{y}), \qquad \frac{\partial J}{\partial b} = \frac{1}{N}\sum_{i=1}^{N}(\hat{p}_i - y_i)$$
-   $$\mathbf{w} \leftarrow \mathbf{w} - \alpha \frac{\partial J}{\partial \mathbf{w}}, \qquad b \leftarrow b - \alpha \frac{\partial J}{\partial b}$$
-4. **Optional L2 Regularization Add-On** — stabilize correlated features (never penalizing $b$):
-   $$J_{\text{reg}}(\mathbf{w}, b) = J(\mathbf{w}, b) + \frac{\lambda}{2}\|\mathbf{w}\|_2^2 \quad\Longrightarrow\quad \frac{\partial J_{\text{reg}}}{\partial \mathbf{w}} = \frac{\partial J}{\partial \mathbf{w}} + \lambda\mathbf{w}, \qquad C_{\text{sklearn}} = \frac{1}{N \cdot \lambda}$$
+**1. Linear Score (Logit) & Sigmoid Mapping** — turn inputs into a probability in `(0, 1)`:
+
+$$z = \mathbf{w}^\top \mathbf{x} + b, \qquad \hat{p} = \sigma(z) = \frac{1}{1 + e^{-z}}$$
+
+**2. Binary Cross-Entropy (Log-Loss)** — score prediction mistakes across `N` samples:
+
+$$J(\mathbf{w}, b) = -\frac{1}{N}\sum_{i=1}^{N}\Big[y_i \log(\hat{p}_i) + (1 - y_i)\log(1 - \hat{p}_i)\Big]$$
+
+**3. Averaged Gradient Descent Updates** — walk downhill step by step:
+
+$$\frac{\partial J}{\partial \mathbf{w}} = \frac{1}{N}\mathbf{X}^\top(\hat{\mathbf{p}} - \mathbf{y}), \qquad \frac{\partial J}{\partial b} = \frac{1}{N}\sum_{i=1}^{N}(\hat{p}_i - y_i)$$
+
+$$\mathbf{w} \leftarrow \mathbf{w} - \alpha \frac{\partial J}{\partial \mathbf{w}}, \qquad b \leftarrow b - \alpha \frac{\partial J}{\partial b}$$
+
+**4. Optional L2 Regularization Add-On** — stabilize correlated features (never penalizing `b`):
+
+$$J_{\text{reg}}(\mathbf{w}, b) = J(\mathbf{w}, b) + \frac{\lambda}{2}\|\mathbf{w}\|_2^2 \quad\Longrightarrow\quad \frac{\partial J_{\text{reg}}}{\partial \mathbf{w}} = \frac{\partial J}{\partial \mathbf{w}} + \lambda\mathbf{w}, \qquad C_{\text{sklearn}} = \frac{1}{N \cdot \lambda}$$
 
 ---
 
