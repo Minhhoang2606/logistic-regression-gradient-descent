@@ -109,7 +109,7 @@ def plot_why_sigmoid(
         s=36,
         alpha=0.95,
         zorder=5,
-        label=f"Misclassified by OLS, right by Sigmoid (n={n_disagree})",
+        label=f"OLS wrong, Logistic right (n={n_disagree})",
         edgecolors="white",
         linewidths=0.6,
     )
@@ -146,7 +146,7 @@ def plot_why_sigmoid(
         fontweight="bold",
     )
     ax.annotate(
-        f"{n_disagree} Besni grains misclassified\nby OLS (caught by Sigmoid)",
+        f"{n_disagree} Besni grains missed by OLS\n(correct in Logistic Regression)",
         xy=(423.0, 1.01),
         xytext=(215.0, 0.80),
         arrowprops={"arrowstyle": "->", "color": "#e41a1c", "lw": 1.4},
