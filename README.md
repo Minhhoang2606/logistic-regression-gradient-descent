@@ -2,6 +2,8 @@
 
 A beginner-friendly, mathematically sound implementation of **Binary Logistic Regression** trained with **Gradient Descent** (Full-Batch, Mini-Batch, and Stochastic) in pure NumPy—complete with intuitive visualizations, leakage-free preprocessing, unit tests, and exact verification against `scikit-learn`.
 
+> **Full Walkthrough Article:** Read the complete step-by-step beginner guide in [article.md](article.md).
+
 ---
 
 ## Why This Project Exists
@@ -77,7 +79,7 @@ Evaluated on a stratified 80/20 split (`720` train / `180` test, `random_state=4
 .
 ├── data/
 │   └── Raisin_Dataset.xlsx          # UCI Raisin Dataset (900 grains, 7 morphological features)
-├── figures/                         # Generated educational and diagnostic plots (01..07)
+├── figures/                         # 8 educational and diagnostic plots
 ├── outputs/
 │   └── metrics_summary.json         # Reproducible test metrics and weight comparison
 ├── src/
@@ -88,6 +90,7 @@ Evaluated on a stratified 80/20 split (`720` train / `180` test, `random_state=4
 │   └── visualizations.py            # Beginner-friendly matplotlib/seaborn plotting utilities
 ├── tests/
 │   └── test_logistic_regression.py  # Gradient checks, stability, batching, sklearn tests
+├── article.md                       # Complete beginner-friendly visual article
 ├── logistic_regression_gd.ipynb     # Interactive step-by-step tutorial notebook
 ├── main.py                          # End-to-end training, figure generation, and benchmark
 ├── requirements.txt

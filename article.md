@@ -278,8 +278,6 @@ Now we know how to turn weights into probabilities (Section 3) and how to score 
 
 ## 5. Gradient Descent — Walking Downhill Without Getting Lost
 
-Now we have a model that outputs probabilities (Section 3) and a Log-Loss scoreboard that tells us how good or bad those probabilities are (Section 4).
-
 One big question remains: **how does the model actually find the best weights $(w, b)$?**
 
 In Linear Regression, you can solve for the best line directly using a closed-form algebra equation. In Logistic Regression, because the Sigmoid function wraps our linear score inside logarithms, **no closed-form shortcut exists**. Instead, we let the model improve **one small step at a time** using **Gradient Descent**.
