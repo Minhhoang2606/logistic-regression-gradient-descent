@@ -6,6 +6,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import seaborn as sns
 
 from src.metrics import auc_score, confusion_matrix_binary, roc_curve_scratch
@@ -501,5 +502,74 @@ def plot_feature_weights_and_sklearn_check(
         f"(Matched L2 Regularization | Max Absolute Difference = {max_diff:.2e})"
     )
     ax.legend(loc="lower right")
+    fig.tight_layout()
+    _save_or_close(fig, save_path, show)
+
+
+def plot_raisin_eda(
+    X: np.ndarray,
+    y: np.ndarray,
+    feature_names: list[str],
+    class_names: dict[int, str],
+    save_path: str | Path | None = "figures/03b_raisin_eda.png",
+    show: bool = False,
+) -> None:
+    """Visualize class-wise feature distributions and feature correlations for EDA."""
+    set_plot_style()
+
+    # Standardize only for visual comparison on one axis (raw scales span 0.7 to 88,000).
+    X_arr = np.asarray(X, dtype=float)
+    X_vis = (X_arr - X_arr.mean(axis=0)) / X_arr.std(axis=0)
+    df_vis = pd.DataFrame(X_vis, columns=feature_names)
+    df_vis["Class"] = [class_names[int(label)] for label in y]
+    melted = df_vis.melt(id_vars="Class", var_name="Feature", value_name="Standardized Value")
+
+    corr = np.corrcoef(X_arr, rowvar=False)
+
+    fig, axes = plt.subplots(1, 2, figsize=(14.0, 5.4), gridspec_kw={"width_ratios": [1.15, 1.0]})
+
+    # Left panel: Grouped horizontal boxplots comparing Kecimen vs. Besni feature distributions.
+    sns.boxplot(
+        data=melted,
+        y="Feature",
+        x="Standardized Value",
+        hue="Class",
+        palette={class_names[0]: "#2166ac", class_names[1]: "#b2182b"},
+        showfliers=False,
+        width=0.62,
+        ax=axes[0],
+    )
+    axes[0].axvline(0.0, color="#666666", linestyle=":", lw=1.1)
+    axes[0].set_title("Feature Separation by Raisin Variety\n(Standardized for Scale Comparison; Outliers Hidden)")
+    axes[0].set_xlabel("Standard Deviations from Dataset Mean")
+    axes[0].set_ylabel("")
+    axes[0].legend(title="Variety", loc="lower right", fontsize=9)
+
+    # Right panel: Correlation heatmap highlighting collinear geometric measurements.
+    sns.heatmap(
+        corr,
+        annot=True,
+        fmt=".2f",
+        cmap="coolwarm",
+        vmin=-1.0,
+        vmax=1.0,
+        center=0.0,
+        xticklabels=feature_names,
+        yticklabels=feature_names,
+        square=True,
+        cbar_kws={"shrink": 0.82, "label": "Pearson r"},
+        annot_kws={"size": 8.5},
+        ax=axes[1],
+    )
+    axes[1].set_title("Feature Correlation Matrix\n(Strong Collinearity Among Size Features)")
+    axes[1].tick_params(axis="x", rotation=35)
+    axes[1].tick_params(axis="y", rotation=0)
+
+    fig.suptitle(
+        "Exploratory Data Analysis — UCI Raisin Dataset (n = 900: 450 Kecimen, 450 Besni)",
+        fontsize=13,
+        fontweight="bold",
+        y=1.02,
+    )
     fig.tight_layout()
     _save_or_close(fig, save_path, show)

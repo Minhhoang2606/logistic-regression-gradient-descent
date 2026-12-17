@@ -22,6 +22,7 @@ from src.visualizations import (
     plot_feature_weights_and_sklearn_check,
     plot_gd_contour_and_lr,
     plot_log_loss_intuition,
+    plot_raisin_eda,
     plot_why_sigmoid,
 )
 
@@ -119,6 +120,7 @@ def run_pipeline(
     plot_why_sigmoid(fig_dir / "01_why_sigmoid.png")
     plot_log_loss_intuition(fig_dir / "02_log_loss_intuition.png")
     plot_gd_contour_and_lr(fig_dir / "03_gd_contour_and_lr.png")
+    plot_raisin_eda(X, y, feature_names, class_names, fig_dir / "03b_raisin_eda.png")
     plot_batch_minibatch_sgd(
         {
             "Batch GD": batch_curve_model,

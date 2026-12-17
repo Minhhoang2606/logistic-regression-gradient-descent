@@ -25,13 +25,16 @@ Most introductory tutorials either treat `LogisticRegression().fit(X, y)` as a b
 ### 3. Gradient Descent Downhill Path & Learning Rate Effects
 ![Gradient Descent Contour and Learning Rate Comparison](figures/03_gd_contour_and_lr.png)
 
-### 4. Batch vs. Mini-Batch vs. Stochastic Gradient Descent (UCI Raisin Dataset)
+### 4. Exploratory Data Analysis (UCI Raisin Dataset)
+![UCI Raisin Dataset EDA](figures/03b_raisin_eda.png)
+
+### 5. Batch vs. Mini-Batch vs. Stochastic Gradient Descent (UCI Raisin Dataset)
 ![Batch vs Mini-Batch vs SGD](figures/04_batch_minibatch_sgd.png)
 
-### 5. 2D Linear Decision Boundary & Probability Contours
+### 6. 2D Linear Decision Boundary & Probability Contours
 ![2D Decision Boundary](figures/05_decision_boundary_2d.png)
 
-### 6. Holdout Test Diagnostics & `scikit-learn` Verification
+### 7. Holdout Test Diagnostics & `scikit-learn` Verification
 ![Test Set Evaluation Diagnostics](figures/06_evaluation_diagnostics.png)
 ![Learned Weights Comparison](figures/07_feature_weights_and_sklearn_check.png)
 

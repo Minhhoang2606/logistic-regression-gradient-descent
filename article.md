@@ -5,11 +5,11 @@
 > - [x] Section 1: Why Classification Needs More Than a Straight Line
 > - [x] Section 2: The Sigmoid Function — Turning Raw Scores Into Probabilities
 > - [x] Section 3: How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
-> - [ ] Section 4: Gradient Descent — Walking Downhill Without Getting Lost
-> - [ ] Section 5: Batch vs. Mini-Batch vs. Stochastic Gradient Descent
-> - [ ] Section 6: Real-World Case Study — Classifying Raisins Without Data Leakage
-> - [ ] Section 7: Evaluating Beyond Accuracy & Checking Our Math Against `scikit-learn`
-> - [ ] Section 8: Common Beginner Pitfalls & Key Takeaways
+> - [x] Section 4: Gradient Descent — Walking Downhill Without Getting Lost
+> - [ ] Section 5: Meet the Data & Exploratory Data Analysis (UCI Raisin Dataset)
+> - [ ] Section 6: Training From Scratch — Batch vs. Mini-Batch vs. SGD & Decision Boundary
+> - [ ] Section 7: Evaluating Beyond Accuracy, L2 Regularization & Matching `scikit-learn`
+> - [ ] Section 8: Common Beginner Pitfalls, Core Math Cheat Sheet & Next Steps
 
 ---
 
@@ -192,42 +192,99 @@ Now we know how to turn weights into probabilities (Section 2) and how to score 
 
 ---
 
-### Section 4: Gradient Descent — Walking Downhill Without Getting Lost
-- **Core Idea**: No closed-form formula exists for Logistic Regression weights, so we step iteratively down the convex Log-Loss bowl.
-- **Analogy**: Blindfolded hiker feeling the slope under their feet and taking steps proportional to the steepness.
-- **The Gradient Formulas (pure Logistic Regression first — start with 1D hand-worked numbers, then show the vectorized form)**:
-  $$\frac{\partial J}{\partial \mathbf{w}} = \frac{1}{N}\mathbf{X}^\top(\hat{\mathbf{p}} - \mathbf{y}), \qquad \frac{\partial J}{\partial b} = \frac{1}{N}\sum_{i=1}^{N}(\hat{p}_i - y_i)$$
-  - Highlight why $(\hat{p} - y)$ makes intuitive sense: error sign tells direction, error size tells magnitude.
-  - Highlight why dividing by $N$ is mandatory (keeps learning rate independent of dataset/batch size!).
-- **The Learning Rate ($\alpha$) Dilemma**:
-  - Too small $\to$ crawls slowly.
-  - Well-tuned $\to$ smooth descent to the unique minimum.
-  - Too large $\to$ overshoots the valley and oscillates!
-- **Planned Visual**: `figures/03_gd_contour_and_lr.png` (2D contour path + learning-rate comparison curves).
+## 4. Gradient Descent — Walking Downhill Without Getting Lost
+
+Now we have a model that outputs probabilities (Section 2) and a Log-Loss scoreboard that tells us how good or bad those probabilities are (Section 3).
+
+One big question remains: **how does the model actually find the best weights $(w, b)$?**
+
+In Linear Regression, you can solve for the best line directly using a closed-form algebra equation. In Logistic Regression, because the Sigmoid function wraps our linear score inside logarithms, **no closed-form shortcut exists**. Instead, we let the model improve **one small step at a time** using **Gradient Descent**.
+
+### The Intuition: Walking Downhill Blindfolded
+
+Because Log-Loss + Sigmoid forms a smooth convex bowl, imagine starting anywhere on the hillside (say, `w = 0, b = 0`) while blindfolded:
+1. Feel the **slope** under your feet (that's the **gradient**).
+2. Take a small step **downhill** (in the opposite direction of the slope).
+3. Repeat until the ground flattens out at the bottom.
+
+### Let's Trace One Real Step by Hand (Zero Magic!)
+
+Suppose we have **1 student** who studied `x = 4` hours and **passed (`y = 1`)**, and our current model guesses too low: $\hat{p} = 0.20$.
+
+Look at the prediction error ($\text{predicted} - \text{actual}$):
+
+$$\text{error} = \hat{p} - y = 0.20 - 1 = -0.80$$
+
+That negative sign tells us our guess was **too low**. Now look at how Gradient Descent nudges `b` and `w` using a step size (learning rate) of $\alpha = 0.1$:
+
+- **Nudge the bias $b$:**
+  $$b_{\text{new}} = b - \alpha \cdot \text{error} = b - 0.1 \times (-0.80) = b + 0.08$$
+- **Nudge the weight $w$:**
+  $$w_{\text{new}} = w - \alpha \cdot (\text{error} \cdot x) = w - 0.1 \times (-0.80 \times 4) = w + 0.32$$
+
+Look at what just happened without memorizing any calculus:
+- Because we guessed **too low** ($\text{error} < 0$), subtracting a negative number pushed both $w$ and $b$ **up**.
+- Next time we see `x = 4`, $z = w \cdot x + b$ will be higher, pushing $\hat{p}$ up from `0.20` toward `1.0`!
+- And if we had guessed **too high** (say $\hat{p} = 0.80$ when `y = 0`), $\text{error} = +0.80$, so subtracting it would pull $w$ and $b$ **down**.
+
+### Scaling Up to All $N$ Samples and Multiple Features
+
+To update the weights using all $N$ training examples at once, we just **average** those nudges across every sample:
+
+$$\frac{\partial J}{\partial \mathbf{w}} = \frac{1}{N}\mathbf{X}^\top(\hat{\mathbf{p}} - \mathbf{y}), \qquad \frac{\partial J}{\partial b} = \frac{1}{N}\sum_{i=1}^{N}(\hat{p}_i - y_i)$$
+
+$$\mathbf{w} \leftarrow \mathbf{w} - \alpha \frac{\partial J}{\partial \mathbf{w}}, \qquad b \leftarrow b - \alpha \frac{\partial J}{\partial b}$$
+
+> **Why dividing by $N$ is mandatory:** Averaging the gradient keeps the step size consistent whether you train on `50` rows or `50,000` rows. A very common beginner bug is omitting `/ N`, which turns `learning_rate = 0.01` into an effective step of `7.2` on a 720-row dataset and makes training bounce wildly.
+
+In [`src/model.py`](src/model.py), the core gradient step (before optional regularization) is just four lines of NumPy:
+
+```python
+y_proba = sigmoid(X @ weights + bias)
+errors = y_proba - y
+
+grad_w = (X.T @ errors) / len(y)
+grad_b = float(np.mean(errors))
+```
+
+### Choosing the Learning Rate ($\alpha$)
+
+The learning rate $\alpha$ controls how big each downhill step is, and picking it is a balancing act:
+
+![Gradient Descent Contour and Learning Rate Comparison](figures/03_gd_contour_and_lr.png)
+
+- **Left panel:** Starting from `(w = 0, b = 0)`, Gradient Descent takes steady steps perpendicular to the contour rings straight into the bowl's minimum (`★`).
+- **Right panel:**
+  - **Too small (`lr = 0.05`):** Safe, but crawls slowly and wastes epochs.
+  - **Well-tuned (`lr = 0.8`):** Drops smoothly to the bottom within ~15 epochs.
+  - **Too large (`lr = 24.0`):** Leaps across the valley wall and **oscillates** instead of settling.
+
+We now understand every core building block of Logistic Regression on toy examples. Next, let's meet our **real-world dataset**, explore its quirks visually, and see how exploratory analysis shapes every decision in our pipeline.
 
 ---
 
-### Section 5: Batch vs. Mini-Batch vs. Stochastic Gradient Descent
-- **Core Idea**: Trading off gradient accuracy vs. update frequency per epoch.
+### Section 5: Meet the Data & Exploratory Data Analysis (UCI Raisin Dataset)
+- **What we're trying to do**: Classify `900` raisin grains into two varieties — `Kecimen` (`0`) vs. `Besni` (`1`) — using `7` geometric measurements extracted from images (`Area`, `MajorAxisLength`, `MinorAxisLength`, `Eccentricity`, `ConvexArea`, `Extent`, `Perimeter`).
+- **Four EDA insights that directly drive our modeling choices**:
+  1. **Balanced classes, but sorted file order**: `450` `Kecimen` followed by `450` `Besni` (`0` missing values) $\to$ slicing without shuffling risks bias, so we use a **stratified shuffled split** (`720` train / `180` test).
+  2. **5-orders-of-magnitude scale gap**: `Area` averages `~87,804` while `Extent` averages `~0.70` $\to$ requires **feature standardization**, fitted **strictly on training data** (`StandardScalerScratch`) to prevent data leakage.
+  3. **Visible class separation**: `Besni` grains are noticeably larger/longer on `Area`, `MajorAxisLength`, and `Perimeter` $\to$ explains why a linear decision boundary works well.
+  4. **Severe collinearity among size features**: `Area` & `ConvexArea` (`r = 1.00`), `MajorAxisLength` & `Perimeter` (`r = 0.98`) $\to$ plants the seed for **why** we will introduce mild L2 regularization in Section 7.
+- **Planned Visual**: `figures/03b_raisin_eda.png` (2-panel EDA: class-wise standardized boxplots + correlation heatmap).
+
+---
+
+### Section 6: Training From Scratch — Batch vs. Mini-Batch vs. SGD & Decision Boundary
+- **Core Idea**: Trading off gradient accuracy vs. update frequency per epoch on the standardized Raisin training set.
 - **Comparison Table**: Batch (`batch_size=None`), Mini-Batch (`batch_size=32`), and SGD (`batch_size=1`).
 - **Key Educational Point**: Why comparing optimizers requires logging full-dataset loss **once per epoch** (otherwise Mini-Batch/SGD x-axes have $23\times$ or $720\times$ more points than Batch GD).
 - **Implementation Pitfall**: Handling remainder batches cleanly without duplicating samples or crashing on batch size `1` (reference `src/model.py`).
-- **Planned Visual**: `figures/04_batch_minibatch_sgd.png`.
+- **Seeing What the Model Learned**: Plotting the 2D linear decision boundary (`MajorAxisLength` vs. `MinorAxisLength`).
+- **Planned Visuals**: `figures/04_batch_minibatch_sgd.png` and `figures/05_decision_boundary_2d.png`.
 
 ---
 
-### Section 6: Real-World Case Study — Classifying Raisins Without Data Leakage
-- **Dataset Intro**: UCI Raisin Dataset (900 grains, 7 morphological features, `Kecimen` vs. `Besni`).
-- **Two Rookie Traps We Avoid (`src/preprocessing.py`)**:
-  1. *Sorted classes in the raw file* (`Kecimen` rows 0–449, `Besni` rows 450–899) $\to$ why we use **stratified shuffled splitting**.
-  2. *Wildly different feature scales* (`Area ~ 88,000` vs. `Extent ~ 0.70`) $\to$ why we standardize using **training-set statistics only** (`StandardScalerScratch`).
-- **Seeing What the Model Learned**:
-  - Visualizing the linear decision boundary in 2D (`MajorAxisLength` vs. `MinorAxisLength`).
-- **Planned Visual**: `figures/05_decision_boundary_2d.png`.
-
----
-
-### Section 7: Evaluating Beyond Accuracy & Matching `scikit-learn`
+### Section 7: Evaluating Beyond Accuracy, L2 Regularization & Matching `scikit-learn`
 - **Beyond Accuracy**:
   - Confusion Matrix (`78 TN, 12 FP, 12 FN, 78 TP`), Precision (`86.7%`), Recall (`86.7%`), Specificity (`86.7%`), F1 (`86.7%`).
   - ROC-AUC (`0.935`): why threshold-free ranking quality matters.
