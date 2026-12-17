@@ -49,12 +49,12 @@ def plot_why_sigmoid(
     set_plot_style()
 
     # Intuitive 1D example: hours studied vs. passing (1) or failing (0) an exam.
-    hours = np.array([1.0, 1.5, 2.0, 2.5, 3.0, 3.8, 4.2, 4.8, 5.3, 6.0, 6.8, 7.5, 11.5])
+    hours = np.array([1.0, 1.5, 2.0, 2.5, 3.0, 3.8, 4.2, 4.8, 5.3, 6.0, 6.8, 7.5, 15.0])
     passed = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1], dtype=float)
 
     # Fit ordinary least squares line for comparison.
     slope, intercept = np.polyfit(hours, passed, 1)
-    x_grid = np.linspace(0.0, 12.5, 300)
+    x_grid = np.linspace(-1.8, 16.0, 300)
     ols_pred = slope * x_grid + intercept
 
     # Fit from-scratch logistic regression on standardized hours, then map back.
@@ -63,10 +63,13 @@ def plot_why_sigmoid(
     clf = LogisticRegressionGD(learning_rate=0.5, epochs=2000, tol=1e-9).fit(X_std, passed)
     sig_pred = clf.predict_proba(((x_grid - h_mean) / h_std).reshape(-1, 1))
 
-    # Compute the 50% probability decision boundary in original study-hour units.
+    # Compute both 50% probability decision boundaries and OLS misclassifications.
     boundary_hours = h_mean - (clf.bias_ / clf.weights_[0]) * h_std
+    ols_boundary = (0.5 - intercept) / slope
+    ols_pred_labels = (slope * hours + intercept >= 0.5).astype(int)
+    mis_mask = ols_pred_labels != passed.astype(int)
 
-    fig, ax = plt.subplots(figsize=(9, 5))
+    fig, ax = plt.subplots(figsize=(9.5, 5.2))
     ax.scatter(
         hours[passed == 0],
         passed[passed == 0],
@@ -85,38 +88,77 @@ def plot_why_sigmoid(
         label="Passed (y = 1)",
         edgecolors="white",
     )
+    ax.scatter(
+        hours[mis_mask],
+        passed[mis_mask],
+        facecolors="none",
+        edgecolors="#e41a1c",
+        s=190,
+        linewidths=2.2,
+        zorder=5,
+        label="Misclassified by OLS",
+    )
 
     ax.plot(x_grid, ols_pred, "--", color="#7570b3", lw=2.2, label="Linear Regression (OLS)")
     ax.plot(x_grid, sig_pred, color="#1f78b4", lw=2.8, label="Logistic Regression (Sigmoid)")
 
     ax.axhline(0.5, color="#555555", linestyle=":", lw=1.4, label="Decision Threshold (p = 0.5)")
-    ax.axvline(boundary_hours, color="#555555", linestyle=":", lw=1.2, alpha=0.8)
+    ax.axvline(boundary_hours, color="#1f78b4", linestyle=":", lw=1.4, alpha=0.85)
+    ax.axvline(ols_boundary, color="#7570b3", linestyle=":", lw=1.4, alpha=0.85)
+    ax.axvspan(boundary_hours, ols_boundary, color="#e41a1c", alpha=0.08)
     ax.axhspan(-0.35, 0.0, color="#fde0dd", alpha=0.35)
     ax.axhspan(1.0, 1.35, color="#fde0dd", alpha=0.35)
 
+    # Point to invalid OLS probability predictions inside the visible axes bounds.
+    x_at_1_16 = (1.16 - intercept) / slope
     ax.annotate(
-        "Invalid probabilities\n(p > 1 or p < 0)",
-        xy=(11.2, slope * 11.2 + intercept),
-        xytext=(7.6, 1.15),
+        "Invalid probabilities (p > 1)",
+        xy=(x_at_1_16, 1.16),
+        xytext=(5.8, 1.14),
         arrowprops={"arrowstyle": "->", "color": "#7570b3", "lw": 1.3},
         fontsize=9,
         color="#4a4480",
         fontweight="bold",
     )
+    ax.text(-1.5, -0.14, "Invalid probabilities (p < 0)", fontsize=8.5, color="#9e2a2b", fontweight="bold")
+
+    # Point to the passing students misclassified by OLS because the outlier shifted its cutoff.
+    if np.any(mis_mask):
+        first_mis_x = float(hours[mis_mask][0])
+        ax.annotate(
+            "Misclassified as Fail\nby OLS (pred < 0.5)",
+            xy=(first_mis_x, 1.0),
+            xytext=(0.15, 0.78),
+            arrowprops={"arrowstyle": "->", "color": "#e41a1c", "lw": 1.4},
+            fontsize=9,
+            color="#b2182b",
+            fontweight="bold",
+        )
+
     ax.annotate(
-        f"Cutoff ~ {boundary_hours:.1f} hrs",
+        f"Sigmoid cutoff (~{boundary_hours:.1f} hrs)",
         xy=(boundary_hours, 0.5),
-        xytext=(boundary_hours + 0.9, 0.34),
-        arrowprops={"arrowstyle": "->", "color": "#444444", "lw": 1.2},
-        fontsize=9,
-        color="#333333",
+        xytext=(-1.3, 0.56),
+        arrowprops={"arrowstyle": "->", "color": "#1f78b4", "lw": 1.2},
+        fontsize=8.5,
+        color="#1f78b4",
+        fontweight="bold",
+    )
+    ax.annotate(
+        f"OLS cutoff shifted (~{ols_boundary:.1f} hrs)",
+        xy=(ols_boundary, 0.5),
+        xytext=(ols_boundary + 1.1, 0.34),
+        arrowprops={"arrowstyle": "->", "color": "#7570b3", "lw": 1.2},
+        fontsize=8.5,
+        color="#4a4480",
+        fontweight="bold",
     )
 
     ax.set_title("Why Use Sigmoid Instead of a Straight Line?")
     ax.set_xlabel("Hours Studied")
     ax.set_ylabel("Predicted Probability / Outcome")
     ax.set_ylim(-0.22, 1.32)
-    ax.set_xlim(0.0, 12.5)
+    ax.set_xlim(-1.8, 16.0)
     ax.legend(loc="lower right", fontsize=9)
     fig.tight_layout()
     _save_or_close(fig, save_path, show)
