@@ -56,7 +56,48 @@ Before writing a single equation, let's inspect the dataset we're trying to clas
 
 The [**UCI Raisin Dataset**](https://archive.ics.uci.edu/dataset/850/raisin) is a real-world agricultural dataset containing **900 raisin grains** harvested in Turkey, photographed with a machine-vision system (Çınar et al., 2020). Each row represents one raisin grain described by **7 morphological features**, and our task is a classic binary classification problem: predict whether each grain is **Kecimen (`0`)** or **Besni (`1`)**.
 
-A quick sanity check with `df.info()` confirms **900 non-null rows** (`0` missing values): **7 numeric features** (`int64`/`float64`) and **1 categorical target column** (`Class`). Here is what those features look like at a glance:
+Whenever we open a new dataset, the very first habit is to inspect a few sample rows and check its column types and missing values:
+
+```python
+import pandas as pd
+
+# Load the raw Excel dataset and inspect sample rows, column types, and missing counts.
+df = pd.read_excel("data/Raisin_Dataset.xlsx")
+df.head()
+df.info()
+```
+
+**`df.head()`** — first 5 raisin grains:
+
+| | `Area` | `MajorAxisLength` | `MinorAxisLength` | `Eccentricity` | `ConvexArea` | `Extent` | `Perimeter` | `Class` |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **0** | 87524 | 442.246011 | 253.291155 | 0.819738 | 90546 | 0.758651 | 1184.040 | `Kecimen` |
+| **1** | 75166 | 406.690687 | 243.032436 | 0.801805 | 78789 | 0.684130 | 1121.786 | `Kecimen` |
+| **2** | 90856 | 442.267048 | 266.328318 | 0.798354 | 93717 | 0.637613 | 1208.575 | `Kecimen` |
+| **3** | 45928 | 286.540559 | 208.760042 | 0.684989 | 47336 | 0.699599 | 844.162 | `Kecimen` |
+| **4** | 79408 | 352.190770 | 290.827533 | 0.564011 | 81463 | 0.792772 | 1073.251 | `Kecimen` |
+
+**`df.info()`** — confirming `900` non-null rows across `7` numeric features and `1` categorical target column (`Class`):
+
+```text
+<class 'pandas.core.frame.DataFrame'>
+RangeIndex: 900 entries, 0 to 899
+Data columns (total 8 columns):
+ #   Column           Non-Null Count  Dtype  
+---  ------           --------------  -----  
+ 0   Area             900 non-null    int64  
+ 1   MajorAxisLength  900 non-null    float64
+ 2   MinorAxisLength  900 non-null    float64
+ 3   Eccentricity     900 non-null    float64
+ 4   ConvexArea       900 non-null    int64  
+ 5   Extent           900 non-null    float64
+ 6   Perimeter        900 non-null    float64
+ 7   Class            900 non-null    object 
+dtypes: float64(5), int64(2), object(1)
+memory usage: 56.4+ KB
+```
+
+Here is what each of those 7 features measures and how widely their scales differ:
 
 | Feature | What It Measures | Mean | Min → Max |
 | :--- | :--- | :---: | :---: |
