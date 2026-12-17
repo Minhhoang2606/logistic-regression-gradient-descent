@@ -136,11 +136,11 @@ Forget giant formulas for a moment and start with **one example** and a simple *
 
 Why the logarithm? Look at what $-\log(\hat{p})$ does for a passing student (`y = 1`):
 
-| Model's Predicted Probability $\hat{p}$ | Penalty $-\log(\hat{p})$ | Interpretation |
+| Model's Predicted Probability $\hat{p}$ | Log-Loss $-\log(\hat{p})$ | Interpretation |
 | :---: | :---: | :--- |
-| `0.99` | `0.010` | Confident and right $\to$ almost zero penalty |
-| `0.50` | `0.693` | Sitting on the fence $\to$ moderate penalty |
-| `0.01` | `4.605` | Confident and wrong $\to$ **huge penalty!** |
+| `0.99` | `0.010` | Confident and right $\to$ almost zero loss |
+| `0.50` | `0.693` | Sitting on the fence $\to$ moderate loss |
+| `0.01` | `4.605` | Confident and wrong $\to$ **huge loss!** |
 
 You can see both cases side by side below:
 

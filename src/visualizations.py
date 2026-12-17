@@ -180,9 +180,9 @@ def plot_log_loss_intuition(
     axes[0].plot(p, loss_y1, color="#1b9e77", lw=2.8)
     axes[0].set_title("When True Label is y = 1\nLoss = -log(p)")
     axes[0].set_xlabel("Predicted Probability p = P(y = 1)")
-    axes[0].set_ylabel("Penalty (Log-Loss)")
+    axes[0].set_ylabel("Log-Loss")
     axes[0].annotate(
-        "Confident & Wrong\n(p -> 0): Penalty explodes!",
+        "Confident & Wrong\n(p -> 0): Loss explodes!",
         xy=(0.03, -np.log(0.03)),
         xytext=(0.22, 4.1),
         arrowprops={"arrowstyle": "->", "color": "#b2182b", "lw": 1.4},
@@ -214,7 +214,7 @@ def plot_log_loss_intuition(
         fontweight="bold",
     )
     axes[1].annotate(
-        "Confident & Wrong\n(p -> 1): Penalty explodes!",
+        "Confident & Wrong\n(p -> 1): Loss explodes!",
         xy=(0.97, -np.log(0.03)),
         xytext=(0.35, 4.1),
         arrowprops={"arrowstyle": "->", "color": "#b2182b", "lw": 1.4},
