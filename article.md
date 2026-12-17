@@ -218,11 +218,22 @@ Now we have a clean way to turn any set of weights $(w, b)$ into probabilities b
 
 Once our Sigmoid function produces a probability $\hat{p}$, we need a **scoreboard**—a way to measure how wrong our model's predictions are so it knows which direction to improve.
 
-Forget giant formulas for a moment and start with **one raisin grain** and a simple **`if / else` rule**:
-- **If the true variety is `y = 1` (`Besni`):** we want $\hat{p}$ close to `1`, so we score the mistake as $-\log(\hat{p})$.
-- **If the true variety is `y = 0` (`Kecimen`):** we want $\hat{p}$ close to `0` (meaning $1 - \hat{p}$ is close to `1`), so we score the mistake as $-\log(1 - \hat{p})$.
+### Where Do $-\log(\hat{p})$ and $-\log(1 - \hat{p})$ Come From?
 
-Why the logarithm? Look at what $-\log(\hat{p})$ does for a `Besni` grain (`y = 1`):
+Rather than pulling a logarithm out of thin air, you can build the exact formula in three commonsense steps:
+
+1. **Always score the probability given to the *true* variety ($p_{\text{true}}$).** Sigmoid gives $\hat{p} = P(\text{Besni})$. Since there are only two varieties, $P(\text{Kecimen})$ must be $1 - \hat{p}$ (for example, `80%` `Besni` means `20%` `Kecimen`). So for **one raisin grain**, the probability our model gave to the **right answer** is:
+   - $\hat{p}$ if the grain really is `Besni` (`y = 1`),
+   - $1 - \hat{p}$ if the grain really is `Kecimen` (`y = 0`).
+   We want $p_{\text{true}}$ as close to `1.0` as possible on every grain.
+2. **Take `log(...)` to turn multiplying probabilities into adding them.** By basic probability rules, how likely the model thinks *all* `900` grains are together is the **product** of their individual $p_{\text{true}}$ values ($0.85 \times 0.90 \times \dots$). Multiply 900 decimals together and a computer rounds $0.85^{900} \approx 10^{-64}$ toward `0.0`! Because $\log(a \times b) = \log(a) + \log(b)$, taking the logarithm turns that fragile product into a safe **sum** without changing which weights are best.
+3. **Add a minus sign (`-`) so smaller means better.** For any probability in `(0, 1)`, $\log(p_{\text{true}})$ is **negative** (e.g., $\log(0.99) \approx -0.01$, $\log(0.01) \approx -4.61$). Putting a `-` in front flips those numbers positive so `0` means *perfect* and bigger means *worse*—turning our goal into **minimizing** a positive loss. *(In statistics, these three steps are called **minimizing negative log-likelihood**.)*
+
+Put those three steps together and we get a simple **`if / else` rule** for one raisin grain:
+- **If the true variety is `y = 1` (`Besni`):** $p_{\text{true}} = \hat{p}$, so $\text{Loss} = -\log(\hat{p})$.
+- **If the true variety is `y = 0` (`Kecimen`):** $p_{\text{true}} = 1 - \hat{p}$, so $\text{Loss} = -\log(1 - \hat{p})$.
+
+Look at what $-\log(\hat{p})$ does numerically for a `Besni` grain (`y = 1`):
 
 | Model's Predicted Probability $\hat{p}$ | Log-Loss $-\log(\hat{p})$ | Interpretation |
 | :---: | :---: | :--- |
