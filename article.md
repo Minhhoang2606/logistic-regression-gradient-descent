@@ -4,7 +4,7 @@
 > - [x] Working Title & Hook
 > - [x] Section 1: Why Classification Needs More Than a Straight Line
 > - [x] Section 2: The Sigmoid Function — Turning Raw Scores Into Probabilities
-> - [ ] Section 3: How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
+> - [x] Section 3: How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
 > - [ ] Section 4: Gradient Descent — Walking Downhill Without Getting Lost
 > - [ ] Section 5: Batch vs. Mini-Batch vs. Stochastic Gradient Descent
 > - [ ] Section 6: Real-World Case Study — Classifying Raisins Without Data Leakage
@@ -126,16 +126,69 @@ Now we have a clean way to turn any set of weights $(w, b)$ into probabilities b
 
 ---
 
-### Section 3: How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
-- **Core Idea**: Before a model can improve, it needs a scoreboard that tells it *how wrong* its predicted probabilities are.
-- **Why not Mean Squared Error (MSE)?** Brief intuitive explanation: MSE + Sigmoid creates flat non-convex regions where gradients vanish.
-- **Deriving the intuition of Log-Loss**:
-  $$J(\mathbf{w}, b) = -\frac{1}{N}\sum_{i=1}^{N}\big[y_i \log(\hat{p}_i) + (1 - y_i)\log(1 - \hat{p}_i)\big]$$
-  - Explain the "label switch": $y=1$ activates $-\log(\hat{p})$, $y=0$ activates $-\log(1 - \hat{p})$.
-  - Confident & wrong predictions get punished exponentially hard ($\to \infty$).
-- **Planned Visual**: `figures/02_log_loss_intuition.png`.
-- **Engineering Gotcha (Code Snippet from `src/model.py`)**:
-  - Why `np.log(0)` triggers `NaN` via `0 * -inf`, and how `np.clip(y_proba, 1e-15, 1 - 1e-15)` prevents it.
+## 3. How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
+
+Once our Sigmoid function produces a probability $\hat{p}$, we need a **scoreboard**—a way to measure how wrong our model's predictions are so it knows which direction to improve.
+
+Forget giant formulas for a moment and start with **one example** and a simple **`if / else` rule**:
+- **If the true label is `y = 1` (Passed):** we want $\hat{p}$ close to `1`, so we score the mistake as $-\log(\hat{p})$.
+- **If the true label is `y = 0` (Failed):** we want $\hat{p}$ close to `0` (meaning $1 - \hat{p}$ is close to `1`), so we score the mistake as $-\log(1 - \hat{p})$.
+
+Why the logarithm? Look at what $-\log(\hat{p})$ does for a passing student (`y = 1`):
+
+| Model's Predicted Probability $\hat{p}$ | Penalty $-\log(\hat{p})$ | Interpretation |
+| :---: | :---: | :--- |
+| `0.99` | `0.010` | Confident and right $\to$ almost zero penalty |
+| `0.50` | `0.693` | Sitting on the fence $\to$ moderate penalty |
+| `0.01` | `4.605` | Confident and wrong $\to$ **huge penalty!** |
+
+You can see both cases side by side below:
+
+![Log-Loss Intuition](figures/02_log_loss_intuition.png)
+
+### Why Not Just Use Mean Squared Error (MSE)?
+
+If you used Linear Regression before, you might wonder why we don't simply measure $(y - \hat{p})^2$. Two reasons:
+1. **MSE barely punishes overconfident mistakes.** If `y = 1`, predicting `0.01` gives an MSE of $0.99^2 \approx 0.98$, barely worse than predicting `0.30` ($0.49$). Log-Loss, by contrast, shoots steeply upward toward $\infty$ whenever the model is confidently wrong.
+2. **MSE + Sigmoid creates a bumpy surface.** Combining squared error with the S-shaped Sigmoid curve produces flat, non-convex plateaus where learning stalls. Combining **Log-Loss + Sigmoid** guarantees a single smooth, **convex bowl**—meaning there is only **one** bottom to find, with no false traps.
+
+### Writing the `if / else` Rule as One Clean Formula
+
+Instead of writing two separate equations for `y = 1` and `y = 0`, mathematicians use a clever multiplication switch to merge them into one line for a single sample:
+
+$$\text{Loss} = -\Big[ y \log(\hat{p}) + (1 - y)\log(1 - \hat{p}) \Big]$$
+
+Check both cases—it really is just our `if / else` rule in disguise:
+- When `y = 1`, the `(1 - y)` factor becomes `0`, wiping out the second half and leaving $-\log(\hat{p})$.
+- When `y = 0`, the `y` factor becomes `0`, wiping out the first half and leaving $-\log(1 - \hat{p})$.
+
+To score the whole dataset of $N$ examples, we simply take the **average** across every sample:
+
+$$J(\mathbf{w}, b) = -\frac{1}{N}\sum_{i=1}^{N}\Big[ y_i \log(\hat{p}_i) + (1 - y_i)\log(1 - \hat{p}_i) \Big]$$
+
+This average score is called **Binary Cross-Entropy** (or **Log-Loss**).
+
+### One Practical Python Gotcha: Avoiding `log(0) -> NaN`
+
+In real Python code, what happens if a confident model outputs `y_proba = 1.0` for a sample whose true label is `y_true = 1`? Even though the prediction is *perfect*, NumPy evaluates `(1 - 1.0) * np.log(1 - 1.0)` = `0.0 * np.log(0.0)` = `0.0 * (-inf)`, which produces **`NaN`** in IEEE floating-point math and poisons the rest of training.
+
+In [`src/model.py`](src/model.py), we prevent that cleanly by clipping probabilities just inside `(0, 1)` (to `[1e-15, 1 - 1e-15]`) before taking logarithms:
+
+```python
+import numpy as np
+
+def binary_cross_entropy(
+    y_true: np.ndarray,
+    y_proba: np.ndarray,
+    eps: float = 1e-15,
+) -> float:
+    # Clip probabilities away from exact 0 and 1 to prevent log(0) -> NaN.
+    y_arr = np.asarray(y_true, dtype=float)
+    p_arr = np.clip(np.asarray(y_proba, dtype=float), eps, 1.0 - eps)
+    return float(-np.mean(y_arr * np.log(p_arr) + (1.0 - y_arr) * np.log(1.0 - p_arr)))
+```
+
+Now we know how to turn weights into probabilities (Section 2) and how to score how wrong those probabilities are (Section 3). Next, let's see how the model actually **adjusts its weights step by step to walk to the bottom of that Log-Loss bowl**.
 
 ---
 
