@@ -340,14 +340,25 @@ def plot_batch_minibatch_sgd(
     axes[0].set_ylabel("Training Log-Loss")
     axes[0].legend(fontsize=9)
 
-    # Right panel: Per-update step loss for Mini-Batch vs. SGD over the first 250 updates.
-    for name in ("Mini-Batch GD (bs=32)", "SGD (bs=1)"):
+    # Right panel: Per-update step loss across all three optimizers over the first 100 updates.
+    step_styles = {
+        "Batch GD": {"lw": 2.2, "alpha": 0.95, "zorder": 4},
+        "Mini-Batch GD (bs=32)": {"lw": 1.5, "alpha": 0.85, "zorder": 3},
+        "SGD (bs=1)": {"lw": 1.3, "alpha": 0.45, "zorder": 2},
+    }
+    for name in ("Batch GD", "Mini-Batch GD (bs=32)", "SGD (bs=1)"):
         if name in models:
-            steps = models[name].step_loss_history_[:250]
-            alpha = 0.45 if "SGD" in name else 0.85
-            axes[1].plot(range(1, len(steps) + 1), steps, label=name, color=palette[name], lw=1.4, alpha=alpha)
+            steps = models[name].step_loss_history_[:100]
+            style = step_styles[name]
+            axes[1].plot(
+                range(1, len(steps) + 1),
+                steps,
+                label=name,
+                color=palette[name],
+                **style,
+            )
 
-    axes[1].set_title("Batch-Level Loss Noise (First 250 Updates)\nSmaller Batches = Noisier Gradient Steps")
+    axes[1].set_title("Batch-Level Loss Noise (First 100 Updates)\nSmaller Batches = Noisier Gradient Steps")
     axes[1].set_xlabel("Parameter Update Step")
     axes[1].set_ylabel("Current Batch Log-Loss")
     axes[1].legend(fontsize=9)

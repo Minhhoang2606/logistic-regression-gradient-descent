@@ -1,18 +1,3 @@
-# Article Outline: Logistic Regression & Gradient Descent From Scratch (With Visual Intuition)
-
-> **Status Tracker** (check off sections as we draft them together)
-> - [x] Working Title & Hook
-> - [x] Section 1: Meet the Data & Exploratory Data Analysis (UCI Raisin Dataset)
-> - [x] Section 2: Why Linear Regression Breaks on Classification
-> - [x] Section 3: The Sigmoid Function — Turning Raw Scores Into Probabilities
-> - [x] Section 4: How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
-> - [x] Section 5: Gradient Descent — Walking Downhill Without Getting Lost
-> - [ ] Section 6: Training From Scratch — Batch vs. Mini-Batch vs. SGD & Decision Boundary
-> - [ ] Section 7: Evaluating Beyond Accuracy, L2 Regularization & Matching `scikit-learn`
-> - [ ] Section 8: Common Beginner Pitfalls, Core Math Cheat Sheet & Next Steps
-
----
-
 # Logistic Regression with Gradient Descent: A Visual Guide From Scratch
 
 *How a model turns straight-line math into calibrated probabilities, learns from its mistakes step by step, and matches `scikit-learn` to 4 decimal places.*
@@ -216,11 +201,11 @@ Now we have a clean way to turn any set of weights $(w, b)$ into probabilities b
 
 ## 4. How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
 
-Once our Sigmoid function produces a probability $\hat{p}$, we need a **scoreboard**—a way to measure how wrong our model's predictions are so it knows which direction to improve.
+Once our Sigmoid function produces a probability $\hat{p}$, we still don't know whether our current weights $(w, b)$ are any good. To learn, the model needs a **loss function**—a single scoreboard number that measures how wrong its predicted probabilities are compared to the true labels across all raisins. With a clear loss score, training becomes a concrete goal: **adjust the weights to push that loss as close to `0` as possible**.
 
-### Where Do $-\log(\hat{p})$ and $-\log(1 - \hat{p})$ Come From?
+### Building the Loss Scoreboard in 3 Simple Steps
 
-Rather than pulling a logarithm out of thin air, you can build the exact formula in three commonsense steps:
+You can design the exact right loss scoreboard in three commonsense steps:
 
 1. **Always score the probability given to the *true* variety ($p_{\text{true}}$).** Sigmoid gives $\hat{p} = P(\text{Besni})$. Since there are only two varieties, $P(\text{Kecimen})$ must be $1 - \hat{p}$ (for example, `80%` `Besni` means `20%` `Kecimen`). So for **one raisin grain**, the probability our model gave to the **right answer** is:
    - $\hat{p}$ if the grain really is `Besni` (`y = 1`),
@@ -362,35 +347,167 @@ We now understand every core building block of Logistic Regression—from Sigmoi
 
 ---
 
-### Section 6: Training From Scratch — Batch vs. Mini-Batch vs. SGD & Decision Boundary
-- **Core Idea**: Trading off gradient accuracy vs. update frequency per epoch on the standardized Raisin training set.
-- **Comparison Table**: Batch (`batch_size=None`), Mini-Batch (`batch_size=32`), and SGD (`batch_size=1`).
-- **Key Educational Point**: Why comparing optimizers requires logging full-dataset loss **once per epoch** (otherwise Mini-Batch/SGD x-axes have $23\times$ or $720\times$ more points than Batch GD).
-- **Implementation Pitfall**: Handling remainder batches cleanly without duplicating samples or crashing on batch size `1` (reference `src/model.py`).
-- **Seeing What the Model Learned**: Plotting the 2D linear decision boundary (`MajorAxisLength` vs. `MinorAxisLength`).
-- **Planned Visuals**: `figures/04_batch_minibatch_sgd.png` and `figures/05_decision_boundary_2d.png`.
+## 6. Training From Scratch — Batch vs. Mini-Batch vs. SGD & Decision Boundary
+
+We now have our `720` standardized training raisins from Section 1 and our Gradient Descent update rule from Section 5. Before calling `.fit()`, there is one practical choice to make: **how many raisins should the model look at before taking each downhill step?**
+
+Two quick definitions make this easy:
+- **Epoch:** One complete pass through all `720` training raisins.
+- **Batch size:** How many raisins the model checks to compute one average gradient and take one step.
+
+Depending on the batch size you choose, Gradient Descent comes in three classic flavors:
+
+| Variant | `batch_size` | Updates per Epoch (`N = 720`) | Learning Rate Used | Behavior |
+| :--- | :---: | :---: | :---: | :--- |
+| **Batch GD** | `None` (all `720`) | `1` | `0.25` | Exact, smooth downhill path; fewer updates per epoch |
+| **Mini-Batch GD** | `32` | `23` (`22 × 32 + 16`) | `0.05` | Best of both worlds: fast vectorization + frequent updates |
+| **Stochastic GD (SGD)** | `1` | `720` | `0.005` | Very noisy single-sample steps; needs a smaller learning rate |
+
+### Shuffling & Handling Remainder Batches Cleanly
+
+In Mini-Batch GD and SGD, we shuffle the `720` training rows at the start of every epoch so the model never learns an accidental row order. Notice also that `720` is not evenly divisible by `32` (`720 = 22 × 32 + 16`), leaving a smaller remainder batch of `16` grains at the end.
+
+In [`src/model.py`](src/model.py), iterating with contiguous index slices handles any remainder batch cleanly in one pass—avoiding a common bug where a remainder slice accidentally re-processes the previous full batch or crashes when a remainder has size `1`:
+
+```python
+# Shuffle once per epoch when using mini-batches or SGD, then step through contiguous slices.
+if effective_batch < n_samples:
+    indices = rng.permutation(n_samples)
+    X_epoch, y_epoch = X_arr[indices], y_arr[indices]
+else:
+    X_epoch, y_epoch = X_arr, y_arr
+
+for start in range(0, n_samples, effective_batch):
+    X_batch = X_epoch[start : start + effective_batch]
+    y_batch = y_epoch[start : start + effective_batch]
+    _, grad_w, grad_b = self._compute_loss_and_gradients(X_batch, y_batch, weights, bias)
+    weights = weights - self.learning_rate * grad_w
+    bias = bias - self.learning_rate * grad_b
+```
+
+### Comparing All Three Optimizers Fairly
+
+A common plotting mistake is comparing Batch GD (which logs `1` point per epoch) directly against SGD (which logs `720` points per epoch) on the same `"Iterations"` axis—making Batch GD look 720× shorter. To compare them apples-to-apples, we evaluate the **full-training-set loss once at the end of every epoch** on the left, and zoom in on individual batch updates on the right:
+
+![Batch vs. Mini-Batch vs. SGD](figures/04_batch_minibatch_sgd.png)
+
+- **Left panel (Epoch-by-Epoch):** Because Mini-Batch (`23` updates/epoch) and SGD (`720` updates/epoch) adjust weights many times per pass over the data, they plunge toward the minimum in fewer epochs than Batch GD (`1` update/epoch). Over `100` epochs, all three reach nearly identical test performance (`86.7%` accuracy).
+- **Right panel (Update-by-Update Noise):** Zooming into the first `100` updates makes the noise contrast unmistakable: **Batch GD** (blue) descends smoothly with zero batch jitter because every update averages all `720` grains, **Mini-Batch** (`32` grains) shows moderate jitter, and **SGD** (`1` grain) swings sharply whenever an unusual raisin appears.
+
+### Seeing What the Model Learned: The 2D Decision Boundary
+
+In Section 2, a single feature (`MajorAxisLength`) gave us a 1D cutoff point (`414.5` px). When we train our from-scratch model on **two** standardized features—`MajorAxisLength` and `MinorAxisLength`—we can literally *see* what Logistic Regression learns in 2D:
+
+![2D Decision Boundary](figures/05_decision_boundary_2d.png)
+
+Notice two key geometric facts on the `180` unseen test raisins:
+- **Logistic Regression always learns a straight boundary** (the dashed black line where $w_1 x_1 + w_2 x_2 + b = 0$, corresponding to $P(\text{Besni}) = 0.50$).
+- **Smooth probability contours radiate outward from that line:** deep blue on the left (`Kecimen`), faded white right along the uncertain border (`~0.50`), and deep red on the right (`Besni`). With just these 2 features, the model already reaches **`86.7%` test accuracy**.
+
+When we use all **7 raisin features**, the exact same geometry simply becomes a flat boundary in 7-dimensional space. Next, let's evaluate that full 7-feature model properly beyond raw accuracy, introduce L2 regularization for those collinear size measurements we spotted in Section 1, and verify our weights against `scikit-learn`.
 
 ---
 
-### Section 7: Evaluating Beyond Accuracy, L2 Regularization & Matching `scikit-learn`
-- **Beyond Accuracy**:
-  - Confusion Matrix (`78 TN, 12 FP, 12 FN, 78 TP`), Precision (`86.7%`), Recall (`86.7%`), Specificity (`86.7%`), F1 (`86.7%`).
-  - ROC-AUC (`0.935`): why threshold-free ranking quality matters.
-  - Probability separation histogram: seeing model confidence across classes.
-- **Introducing Optional L2 Regularization & Sanity-Checking Against `scikit-learn`**:
-  - Introduce L2 regularization ($\frac{\lambda}{2}\|\mathbf{w}\|_2^2$) here for the first time, motivated concretely by the Raisin dataset's strongly correlated features (`Area` and `ConvexArea`) and by `scikit-learn`'s default penalty.
-  - Show how L2 regularization maps to `scikit-learn`'s $C = \frac{1}{N \cdot \lambda}$ (and why the bias term is never regularized).
-  - Highlight the verified result: `86.7%` test accuracy, `0.9349` AUC, `0.3185` log-loss, and weight agreement within $2.96 \times 10^{-4}$.
-- **Planned Visuals**: `figures/06_evaluation_diagnostics.png` and `figures/07_feature_weights_and_sklearn_check.png`.
+## 7. Evaluating Beyond Accuracy, L2 Regularization & Matching `scikit-learn`
+
+Once our full 7-feature model finishes training, it is tempting to print a single `accuracy` number on the test set and stop. Accuracy (`86.7%` on our `180` unseen test raisins) is a good starting point, **but it hides three crucial questions**:
+1. Are mistakes balanced between both varieties, or does the model miss mostly one class?
+2. How well does the model rank `Besni` above `Kecimen` across *every* possible cutoff (not just `0.5`)?
+3. When the model predicts a probability like `0.92` or `0.08`, is it genuinely well-calibrated?
+
+### Looking Beyond Accuracy on the Test Set
+
+In [`src/metrics.py`](src/metrics.py), we compute a full diagnostic suite from scratch and visualize it across three panels:
+
+![Test Set Evaluation Diagnostics](figures/06_evaluation_diagnostics.png)
+
+- **Left panel — Confusion Matrix (`n = 180`):** Our model correctly identifies `78` `Kecimen` grains (`TN`) and `78` `Besni` grains (`TP`), with exactly `12` false positives (`FP`) and `12` false negatives (`FN`). That gives completely balanced **Accuracy (`86.7%`)**, **Precision (`86.7%`)**, **Recall / Sensitivity (`86.7%`)**, **Specificity (`86.7%`)**, and **F1-Score (`86.7%`)**.
+- **Center panel — ROC Curve & AUC (`0.935`):** Instead of locking in a single `0.5` cutoff, the ROC curve sweeps the threshold from `1.0` down to `0.0`. An **AUC of `0.935`** (far above the `0.500` dashed coin-flip line) has an intuitive meaning: if you pick one random `Besni` grain and one random `Kecimen` grain, there is a **`93.5%` chance** our model assigns the `Besni` grain a higher probability.
+- **Right panel — Predicted Probability Distribution (`Log-Loss = 0.3185`):** Most `Kecimen` predictions cluster cleanly near `0.0–0.2` (blue) and most `Besni` predictions pile up near `0.8–1.0` (red), with very few ambiguous points near `0.5`.
+
+### Optional L2 Regularization: Why We Need It Here
+
+Remember the correlation heatmap from Section 1? Three size measurements—`Area`, `ConvexArea` (`r = 1.00`), and `Perimeter` (`r = 0.98`)—move almost in lockstep. When features are nearly redundant like that, unregularized Logistic Regression can assign arbitrarily huge opposing weights (`+50` on `Area`, `-49` on `ConvexArea`) that cancel each other out, making Gradient Descent crawl along a flat valley.
+
+That is where an optional **L2 regularization penalty** (the same idea behind Ridge regression) comes in. Notice the distinction: **Log-Loss** measures *prediction errors* on the data, whereas **regularization** adds a gentle *penalty* on large weights:
+
+$$J_{\text{reg}}(\mathbf{w}, b) = J(\mathbf{w}, b) + \frac{\lambda}{2}\|\mathbf{w}\|_2^2$$
+
+- Here $\lambda \ge 0$ (`l2_reg` in [`src/model.py`](src/model.py), defaulting to `0.0` for pure Logistic Regression) controls how strongly we discourage oversized weights.
+- During Gradient Descent, this simply adds $+\lambda \mathbf{w}$ to $\frac{\partial J}{\partial \mathbf{w}}$—nudging overly large weights slightly back toward `0` on every step.
+- **Crucial detail:** we **never** penalize the bias $b$, because $b$ only shifts the baseline threshold and does not measure feature sensitivity.
+
+In our UCI Raisin benchmark, we use a mild $\lambda = 10^{-3}$. Because `scikit-learn` defines regularization via $C$ (the *inverse* of total penalty strength), our $\lambda$ maps directly to `scikit-learn` via:
+
+$$C = \frac{1}{N_{\text{train}} \cdot \lambda} = \frac{1}{720 \times 0.001} \approx 1.3889$$
+
+### Verifying Our From-Scratch Math Against `scikit-learn`
+
+Now comes the ultimate sanity check: if our gradients, averaged updates, L2 penalty, and convergence stopping are all mathematically sound, our converged Batch GD model should arrive at the **exact same solution** as `scikit-learn`'s production `LogisticRegression` solver.
+
+Here are the verified test-set results across all five runs (`n = 180`, from [`outputs/metrics_summary.json`](outputs/metrics_summary.json)):
+
+| Model | Accuracy | F1-Score | ROC-AUC | Log-Loss |
+| :--- | :---: | :---: | :---: | :---: |
+| Batch GD (`100` epochs, `lr=0.25`) | `0.8667` | `0.8667` | `0.9325` | `0.3261` |
+| Mini-Batch GD (`bs=32`, `100` epochs, `lr=0.05`) | `0.8667` | `0.8667` | `0.9333` | `0.3232` |
+| SGD (`bs=1`, `100` epochs, `lr=0.005`) | `0.8667` | `0.8667` | `0.9347` | `0.3212` |
+| **Batch GD (Converged, `4,876` epochs)** | **`0.8667`** | **`0.8667`** | **`0.9349`** | **`0.3185`** |
+| **`scikit-learn` `LogisticRegression` (`C=1.3889`)** | **`0.8667`** | **`0.8667`** | **`0.9349`** | **`0.3185`** |
+
+Every test metric matches to **four decimal places**—and comparing the learned parameters side by side confirms why:
+
+![Learned Weights Comparison](figures/07_feature_weights_and_sklearn_check.png)
+
+- **Near-identical parameters:** Across all 7 standardized weights and the bias, the largest difference is $\max |w_{\text{scratch}} - w_{\text{sklearn}}| = 2.96 \times 10^{-4}$ and $|b_{\text{scratch}} - b_{\text{sklearn}}| = 4.35 \times 10^{-6}$.
+- **Interpreting the weights:** Because every feature was standardized first, we can compare weights directly on the same scale: `Perimeter` (`+2.49`) is the strongest positive driver pushing predictions toward `Besni`, while `MinorAxisLength` (`-0.71`) carries a negative weight once `Perimeter` and `Area` are accounted for (meaning a raisin with a large perimeter relative to its width is even more elongated and therefore more likely `Besni`).
+- **Automated proof in tests:** Our unit test suite in [`tests/test_logistic_regression.py`](tests/test_logistic_regression.py) also checks analytical gradients against numerical finite differences (matching to `< 1e-6`), boundary stability in `sigmoid` and `binary_cross_entropy`, remainder-batch edge cases, and `scikit-learn` equivalence automatically.
+
+We now have a complete, verified Logistic Regression implementation from scratch. In the final section, let's wrap up with a checklist of beginner pitfalls to watch out for, a compact math cheat sheet, and ideas for what to try next.
 
 ---
 
-### Section 8: Common Beginner Pitfalls & Closing Takeaways
-- **Checklist of 5 Pitfalls**:
-  1. Forgetting to divide the gradient by batch size $N$.
-  2. Standardizing before splitting (train/test data leakage).
-  3. Leaving `np.exp(-z)` and `np.log(p)` unclipped.
-  4. Comparing Batch vs. Mini-Batch loss on inconsistent x-axes.
-  5. Trusting accuracy alone without checking probabilities, ROC-AUC, or a library baseline.
-- **Core Math Cheat Sheet**: Compact summary of all equations at the end once every symbol has been introduced visually.
-- **Next Steps for Readers**: Try changing `l2_reg`, adjusting the classification threshold from `0.5`, or extending `LogisticRegressionGD` to multi-class Softmax Regression.
+## 8. Common Beginner Pitfalls, Core Math Cheat Sheet & Next Steps
+
+If you build Logistic Regression from scratch on your own datasets, keeping these five checkpoints in mind will save you hours of debugging:
+
+### 5 Common Beginner Pitfalls to Avoid
+
+1. **Forgetting to divide the gradient by batch size $N$.** Without `/ N`, your effective learning rate silently scales with the number of rows—turning a safe `lr = 0.01` into an unstable jump as soon as your dataset grows.
+2. **Standardizing before splitting (data leakage).** Always fit your scaler (`mean` and `std`) strictly on `X_train` and apply those statistics to `X_test`. Computing statistics on the full dataset leaks test distribution information into training.
+3. **Leaving `np.exp(-z)` and `np.log(p)` unclipped.** Large negative logits overflow `exp()`, and exact `0.0` or `1.0` probabilities turn `0 * log(0)` into `NaN`. Clipping logits in `sigmoid()` and probabilities in `binary_cross_entropy()` keeps training rock-solid.
+4. **Comparing Batch vs. Mini-Batch loss on inconsistent x-axes.** Batch GD updates weights once per epoch, while Mini-Batch and SGD update many times per epoch. Always evaluate full-dataset loss once per epoch when comparing convergence speed.
+5. **Stopping at raw accuracy.** Accuracy depends on a single `0.5` threshold and ignores how confident or well-ranked the model's probabilities are. Always inspect the Confusion Matrix, ROC-AUC, Log-Loss, and a `scikit-learn` benchmark.
+
+---
+
+### Core Math Cheat Sheet
+
+Now that every single symbol has earned its place visually, here is the entire algorithm on one card:
+
+1. **Linear Score (Logit) & Sigmoid Mapping** — turn inputs into a probability in `(0, 1)`:
+   $$z = \mathbf{w}^\top \mathbf{x} + b, \qquad \hat{p} = \sigma(z) = \frac{1}{1 + e^{-z}}$$
+2. **Binary Cross-Entropy (Log-Loss)** — score prediction mistakes across $N$ samples:
+   $$J(\mathbf{w}, b) = -\frac{1}{N}\sum_{i=1}^{N}\Big[y_i \log(\hat{p}_i) + (1 - y_i)\log(1 - \hat{p}_i)\Big]$$
+3. **Averaged Gradient Descent Updates** — walk downhill step by step:
+   $$\frac{\partial J}{\partial \mathbf{w}} = \frac{1}{N}\mathbf{X}^\top(\hat{\mathbf{p}} - \mathbf{y}), \qquad \frac{\partial J}{\partial b} = \frac{1}{N}\sum_{i=1}^{N}(\hat{p}_i - y_i)$$
+   $$\mathbf{w} \leftarrow \mathbf{w} - \alpha \frac{\partial J}{\partial \mathbf{w}}, \qquad b \leftarrow b - \alpha \frac{\partial J}{\partial b}$$
+4. **Optional L2 Regularization Add-On** — stabilize correlated features (never penalizing $b$):
+   $$J_{\text{reg}}(\mathbf{w}, b) = J(\mathbf{w}, b) + \frac{\lambda}{2}\|\mathbf{w}\|_2^2 \quad\Longrightarrow\quad \frac{\partial J_{\text{reg}}}{\partial \mathbf{w}} = \frac{\partial J}{\partial \mathbf{w}} + \lambda\mathbf{w}, \qquad C_{\text{sklearn}} = \frac{1}{N \cdot \lambda}$$
+
+---
+
+### Where to Go Next
+
+Want to experiment further with the [companion repository](https://github.com/Minhhoang2606/logistic-regression-gradient-descent)? Try three quick hands-on extensions:
+- **Test regularization strength:** Compare `l2_reg = 0.0`, `1e-3`, `0.1`, and `1.0` on the Raisin dataset and watch how the redundant weights on `Area`, `ConvexArea`, and `Perimeter` shrink together.
+- **Move the decision threshold:** Instead of `threshold = 0.5`, try `0.3` or `0.7` in `model.predict(X_test, threshold=...)` and observe the direct tradeoff between Recall (`Besni` caught) and Precision.
+- **Level up to multi-class classification:** Replace the 2-class Sigmoid with **Softmax** and extend `binary_cross_entropy` to **Categorical Cross-Entropy** to classify 3+ categories using the exact same Gradient Descent loop.
+
+### Dataset Citation
+
+- [**UCI Machine Learning Repository — Raisin Dataset**](https://archive.ics.uci.edu/dataset/850/raisin): Çınar, İ., Koklu, M., & Tasdemir, Ş. (2020). *Classification of Raisin Grains Using Machine Vision and Artificial Intelligence Methods*. Gazi Journal of Engineering Sciences, 6(3), 200–209.
+
+### Source Code
+
+- **GitHub Repository:** [Minhhoang2606/logistic-regression-gradient-descent](https://github.com/Minhhoang2606/logistic-regression-gradient-descent) (includes the modular `src/` implementation, interactive `logistic_regression_gd.ipynb` notebook, generated figures, and unit tests).
