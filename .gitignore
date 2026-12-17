@@ -1,6 +1,3 @@
-# Draft article kept local while writing sections incrementally
-article.md
-
 # Python cache and test artifacts
 __pycache__/
 *.py[cod]
