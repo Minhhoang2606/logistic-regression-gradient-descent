@@ -2,11 +2,11 @@
 
 > **Status Tracker** (check off sections as we draft them together)
 > - [x] Working Title & Hook
-> - [x] Section 1: Why Classification Needs More Than a Straight Line
-> - [x] Section 2: The Sigmoid Function — Turning Raw Scores Into Probabilities
-> - [x] Section 3: How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
-> - [x] Section 4: Gradient Descent — Walking Downhill Without Getting Lost
-> - [ ] Section 5: Meet the Data & Exploratory Data Analysis (UCI Raisin Dataset)
+> - [x] Section 1: Meet the Data & Exploratory Data Analysis (UCI Raisin Dataset)
+> - [x] Section 2: Why Linear Regression Breaks on Classification
+> - [x] Section 3: The Sigmoid Function — Turning Raw Scores Into Probabilities
+> - [x] Section 4: How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
+> - [x] Section 5: Gradient Descent — Walking Downhill Without Getting Lost
 > - [ ] Section 6: Training From Scratch — Batch vs. Mini-Batch vs. SGD & Decision Boundary
 > - [ ] Section 7: Evaluating Beyond Accuracy, L2 Regularization & Matching `scikit-learn`
 > - [ ] Section 8: Common Beginner Pitfalls, Core Math Cheat Sheet & Next Steps
@@ -40,17 +40,64 @@ Two lines of code, and out come predictions. It feels effortless—almost magica
 
 Most tutorials answer those questions in one of two extremes: they either wave their hands and keep everything behind a library call, or they drop a wall of partial derivatives with zero intuition for *why* the math looks the way it does.
 
-In this guide, we take a visual-first path from zero to a working, production-clean classifier in pure NumPy. Rather than memorizing formulas, we will see *why* each piece exists before writing a single line of code:
+In this guide, we take a visual-first path from zero to a working, production-clean classifier in pure NumPy. Our concrete goal is to classify **900 real raisin grains** from the **UCI Raisin Dataset** into two varieties—**Kecimen** (`0`) and **Besni** (`1`)—using 7 geometric image measurements such as area, axis lengths, and perimeter.
 
-- **See the intuition first:** Why a straight line fails for yes/no predictions, how a model outputs probabilities, and how it gradually learns from its mistakes.
-- **Build it cleanly from scratch:** Write a clear, readable version in pure Python/NumPy—and avoid the subtle pitfalls that quietly break beginner implementations.
-- **Put it to the test on real data:** Train our model to classify 900 real raisin grains, evaluate how trustworthy its predictions are, and verify that our from-scratch code matches `scikit-learn`.
+Along the way, we will see *why* each piece exists before writing a single line of code:
 
-Let's start with the simplest question of all: why can't we just draw a straight line and call it a day?
+- **Understand the problem and data first:** Explore our 900 raisin samples visually to uncover scale differences, class patterns, and hidden quirks before modeling.
+- **See the math intuition visually:** Why a straight line fails for yes/no predictions, how a model outputs probabilities, and how it learns step by step from its mistakes.
+- **Build and verify from scratch:** Write a clean implementation in pure Python/NumPy, avoid the subtle pitfalls that quietly break beginner models, and verify that our solution matches `scikit-learn`.
+
+Before writing a single equation, let's inspect the dataset we're trying to classify and see what it tells us.
 
 ---
 
-## 1. Why Linear Regression Breaks on Classification
+## 1. Meet the Data & Exploratory Data Analysis (UCI Raisin Dataset)
+
+Our real-world dataset contains **900 raisin grains** harvested in Turkey, photographed with a machine-vision system (Çınar et al., 2020). Each row represents one raisin grain described by **7 morphological features**, and our task is a classic binary classification problem: predict whether each grain is **Kecimen (`0`)** or **Besni (`1`)**.
+
+Here is what the raw dataset looks like at a glance (`900` rows, `0` missing values):
+
+| Feature | What It Measures | Mean | Min → Max |
+| :--- | :--- | :---: | :---: |
+| `Area` | Pixel area inside the raisin boundary | `87,804.13` | `25,387` → `235,047` |
+| `MajorAxisLength` | Length of the longest ellipse axis | `430.93` | `225.63` → `997.29` |
+| `MinorAxisLength` | Length of the shortest ellipse axis | `254.49` | `143.71` → `492.28` |
+| `Eccentricity` | How elongated the ellipse is (`0` = circle, `1` = line) | `0.78` | `0.35` → `0.96` |
+| `ConvexArea` | Pixel area of the smallest convex hull around the grain | `91,186.09` | `26,139` → `278,217` |
+| `Extent` | Ratio of grain area to its bounding-box area | `0.70` | `0.38` → `0.84` |
+| `Perimeter` | Length of the grain's outer boundary | `1,165.91` | `619.07` → `2,697.75` |
+
+![Exploratory Data Analysis — UCI Raisin Dataset](figures/03b_raisin_eda.png)
+
+### Four EDA Takeaways That Shape Our Entire Pipeline
+
+Looking at the numbers and the two charts above reveals four practical facts before we train anything:
+
+1. **Balanced classes — but sorted in the raw file.** The dataset has an exact 50/50 split (`450` `Kecimen` and `450` `Besni`). However, the Excel file stores all `450` `Kecimen` rows first and all `450` `Besni` rows last. Simply slicing the first 80% without shuffling risks ordering bias, so we use a **stratified shuffled 80/20 split** (`720` training samples, `180` test samples).
+2. **A 5-orders-of-magnitude scale gap.** `Area` averages nearly `88,000`, while `Extent` sits around `0.70`. Feeding unscaled features into Gradient Descent forces the optimizer to crawl along flat valleys. We standardize every feature to mean `0` and standard deviation `1`—and critically, we compute that mean and standard deviation **strictly on the training set** so test information never leaks into training.
+3. **Clear visual separation between varieties.** In the left boxplot, `Besni` grains (red) consistently score higher than `Kecimen` grains (blue) on size features like `Perimeter`, `MajorAxisLength`, and `Area`, while `Extent` overlaps heavily. That tells us a linear classifier should separate the two varieties reasonably well.
+4. **Strong collinearity among size measurements.** Look at the right correlation heatmap: `Area` and `ConvexArea` have a correlation of `1.00`, and `MajorAxisLength` and `Perimeter` sit at `0.98`. Keep that fact in your back pocket—later in Section 7, it explains why adding mild **L2 regularization** keeps redundant feature weights steady.
+
+In [`src/preprocessing.py`](src/preprocessing.py), preparing the dataset cleanly takes just a few lines:
+
+```python
+# Load features/labels, split with stratified shuffling, and scale using training statistics only.
+X, y, feature_names, class_names = load_raisin_dataset("data/Raisin_Dataset.xlsx")
+X_train_raw, X_test_raw, y_train, y_test = stratified_train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+scaler = StandardScalerScratch()
+X_train = scaler.fit_transform(X_train_raw)
+X_test = scaler.transform(X_test_raw)
+```
+
+Now that we know what our data looks like—and have split and standardized it cleanly—let's build the Logistic Regression algorithm itself, starting with a simple 1D example to see why a straight line isn't enough.
+
+---
+
+## 2. Why Linear Regression Breaks on Classification
 
 Suppose we want to answer a simple yes-or-no question: **given how many hours a student studied, will they pass (`1`) or fail (`0`) an exam?**
 
@@ -72,7 +119,7 @@ That S-shaped curve is called the **Sigmoid function**, and it is the bridge fro
 
 ---
 
-## 2. The Sigmoid Function — Turning Raw Scores Into Probabilities
+## 3. The Sigmoid Function — Turning Raw Scores Into Probabilities
 
 Remember the first question from the introduction: *why is a classification algorithm called "regression"?*
 
@@ -126,7 +173,7 @@ Now we have a clean way to turn any set of weights $(w, b)$ into probabilities b
 
 ---
 
-## 3. How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
+## 4. How Do We Measure Wrongness? (Binary Cross-Entropy / Log-Loss)
 
 Once our Sigmoid function produces a probability $\hat{p}$, we need a **scoreboard**—a way to measure how wrong our model's predictions are so it knows which direction to improve.
 
@@ -188,13 +235,13 @@ def binary_cross_entropy(
     return float(-np.mean(y_arr * np.log(p_arr) + (1.0 - y_arr) * np.log(1.0 - p_arr)))
 ```
 
-Now we know how to turn weights into probabilities (Section 2) and how to score how wrong those probabilities are (Section 3). Next, let's see how the model actually **adjusts its weights step by step to walk to the bottom of that Log-Loss bowl**.
+Now we know how to turn weights into probabilities (Section 3) and how to score how wrong those probabilities are (Section 4). Next, let's see how the model actually **adjusts its weights step by step to walk to the bottom of that Log-Loss bowl**.
 
 ---
 
-## 4. Gradient Descent — Walking Downhill Without Getting Lost
+## 5. Gradient Descent — Walking Downhill Without Getting Lost
 
-Now we have a model that outputs probabilities (Section 2) and a Log-Loss scoreboard that tells us how good or bad those probabilities are (Section 3).
+Now we have a model that outputs probabilities (Section 3) and a Log-Loss scoreboard that tells us how good or bad those probabilities are (Section 4).
 
 One big question remains: **how does the model actually find the best weights $(w, b)$?**
 
@@ -259,18 +306,7 @@ The learning rate $\alpha$ controls how big each downhill step is, and picking i
   - **Well-tuned (`lr = 0.8`):** Drops smoothly to the bottom within ~15 epochs.
   - **Too large (`lr = 24.0`):** Leaps across the valley wall and **oscillates** instead of settling.
 
-We now understand every core building block of Logistic Regression on toy examples. Next, let's meet our **real-world dataset**, explore its quirks visually, and see how exploratory analysis shapes every decision in our pipeline.
-
----
-
-### Section 5: Meet the Data & Exploratory Data Analysis (UCI Raisin Dataset)
-- **What we're trying to do**: Classify `900` raisin grains into two varieties — `Kecimen` (`0`) vs. `Besni` (`1`) — using `7` geometric measurements extracted from images (`Area`, `MajorAxisLength`, `MinorAxisLength`, `Eccentricity`, `ConvexArea`, `Extent`, `Perimeter`).
-- **Four EDA insights that directly drive our modeling choices**:
-  1. **Balanced classes, but sorted file order**: `450` `Kecimen` followed by `450` `Besni` (`0` missing values) $\to$ slicing without shuffling risks bias, so we use a **stratified shuffled split** (`720` train / `180` test).
-  2. **5-orders-of-magnitude scale gap**: `Area` averages `~87,804` while `Extent` averages `~0.70` $\to$ requires **feature standardization**, fitted **strictly on training data** (`StandardScalerScratch`) to prevent data leakage.
-  3. **Visible class separation**: `Besni` grains are noticeably larger/longer on `Area`, `MajorAxisLength`, and `Perimeter` $\to$ explains why a linear decision boundary works well.
-  4. **Severe collinearity among size features**: `Area` & `ConvexArea` (`r = 1.00`), `MajorAxisLength` & `Perimeter` (`r = 0.98`) $\to$ plants the seed for **why** we will introduce mild L2 regularization in Section 7.
-- **Planned Visual**: `figures/03b_raisin_eda.png` (2-panel EDA: class-wise standardized boxplots + correlation heatmap).
+We now understand every core building block of Logistic Regression—from Sigmoid probabilities and Log-Loss to downhill Gradient Descent steps. Next, let's put our algorithm to work on the standardized **UCI Raisin Dataset** we prepared in Section 1 and see how different batch strategies behave during training.
 
 ---
 
